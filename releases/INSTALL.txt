@@ -1,4 +1,4 @@
-POTAPlus 1.11.2 (pota.app + next.pota.app)
+POTAPlus 1.11.3 (pota.app + next.pota.app)
 =========================================
 
 Install and docs:
@@ -25,7 +25,7 @@ FIRST INSTALL
    (the one that contains manifest.json).
 5. If Chrome asks for site access, allow pota.app / next.pota.app / api.pota.app.
 6. Open https://pota.app or https://next.pota.app — you should see
-   the POTAPlus toolbar (version v1.11.2) next to the View picker.
+   the POTAPlus toolbar (version v1.11.3) next to the View picker.
 7. Open the extension Options page and enable the features you want.
 
 UPGRADE
@@ -37,6 +37,8 @@ UPGRADE
 
 WHAT THIS BUILD ADDS
 --------------------
+- pota.app Dec 2026: Hide controls parks chrome; location codes; multi-park n-fer / Spot+Log; 630m/2190m (1.11.3).
+- Logger/rig URL builders, page injection table, options schema v2 (1.11.3).
 - Hunter caches scoped to callsign; activations fetch; logging ping after dialog (1.11.2).
 - Hide controls keeps the spots header at the top (1.11.1).
 - Works on pota.app and next.pota.app (unified Vue 3 site).

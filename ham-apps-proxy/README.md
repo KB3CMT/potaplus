@@ -90,9 +90,9 @@ cpanm HTTP::Server::Simple::CGI
 pp -o ham-apps-proxy.exe -M IO::Socket::INET -M IO::Socket::Timeout -M Errno -M CGI -M HTTP::Server::Simple::CGI -M Win32::OLE -M JSON -M Data::Dumper -M Encode -M Getopt::Long ham-apps-proxy.pl
 ```
 
-On Windows with Strawberry Perl, run `pp` through Strawberry's own perl
-(`C:\Strawberry\perl\bin\perl C:\Strawberry\perl\site\bin\pp ...`) if another
-perl (for example Git Bash's) is first on PATH.
+On Windows with Strawberry Perl, run `pp` from Strawberry's own bin
+(`C:\Strawberry\perl\bin\pp ...`) if another perl (for example Git Bash's)
+is first on PATH.
 
 Confirm `/version` returns 1.09.00. Run `ham-apps-proxy.exe` (or `perl src/ham-apps-proxy.pl`) and point POTA Plus Options at `http://127.0.0.1:8073`.
 
