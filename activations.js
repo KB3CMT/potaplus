@@ -250,6 +250,7 @@ paintActivations = debounceFn(function(){
       park_name = normalizeParkName(park_name, false);
       var park_region = (objs.park_region ? objs.park_region.innerText : '').replace(/\n.+/,'').trim();
       park_region = park_region.replace(/(0|\d+\/\d+)$/,'').trim(); // CARDMODE hack
+      park_region = normalizeLocationCode(park_region) || parseRegionFromText(row.innerText, park_num);
       var park_program = park_region.replace(/-.+/,'');
       if( LISTMODE ){
 	      park_num = park_num.replace(/\s.+/, '');

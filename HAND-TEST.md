@@ -18,7 +18,9 @@ Headless signed-out checks already cover: toolbar next to View (not below the ta
 10. **Bio panels (Show selected activator profile):** clicking QSY fills the activator and park bio panels. Console should **not** show a burst of `/user/logbook` calls.
 11. **Activations page** (https://pota.app/activations): WAS, Locations and Needed Parks badges show on scheduled activations. No POTAPlus toolbar appears there.
 12. **Other pages:** Profile, /user/achievements/* and /map show no POTAPlus toolbar and no errors.
-13. **Navigation:** go Spots → Activations → Spots **without** the tab doing a full reload. You get one toolbar on Spots (in the header next to View, not under the table), with no duplicate QSY/QSL buttons and no second info strip. Region filter stays just below the header card; SFI/awards stay inside the card.
+13. **Navigation:** go Spots → Activations → Spots **without** the tab doing a full reload. You get one toolbar on Spots (in the header next to View, not under the table), with no duplicate QSY/QSL buttons and no second info strip. Region filter stays just below the header card; SFI/awards stay inside the card. **Hide controls** must park the toolbar (not dump it under the table or lose it); **Show controls** puts it back next to View.
+
+13a. **Multi-park spots (pota.app Dec 2026):** QSL on a 2-fer/3-fer (table and Card) should fill Park Ref #2+. Spot+Log on that row should keep the extra parks on the re-spot (not drop them to a single park). Card view still shows location as a name plus code; US/EU presets and ADIF STATE must still key off `US-xx`.
 14. **Toolbar popup:** the N1CC Activator and My Activations tabs load.
 15. **Removed options:** Options no longer lists Needed N1CC/Ops, RBN/PSKReporter, Hide Spotter/Comments or Abbreviate Filter Labels.
 16. **Console:** chrome://extensions shows no Errors button on the card. Spots page should stay quiet while ages tick from "now" to "1m".

@@ -419,9 +419,10 @@ function parkPotaPlusNode(n){
     return;
   }
   n.style.display = 'none';
-  if( isLoosePotaPlusParent(n.parentElement) || ! n.parentElement ){
-    getPotaPlusPark().appendChild(n);
-  }
+  // Always take chrome out of pota.app's Vue tree. Hide controls unmounts
+  // .pota-panel on table/list (desktop); leaving nodes inside that tree
+  // lets Vue destroy them before the observer can re-home them.
+  getPotaPlusPark().appendChild(n);
 }
 
 function hidePotaPlusPageChrome(){
@@ -510,6 +511,87 @@ function parseRegionFromText(text, parkRef){
   return found[0] || '';
 }
 
+// pota.app Location cells may be "US-VA", "Virginia (US-VA)", or
+// "GB-HAM, + 1" for a multi-location park. Region filter / WAS / ADIF
+// keys need the location code, not the display name or "+ N" suffix.
+function normalizeLocationCode(text){
+  var src = String(text || '').replace(/\s+/g, ' ').trim();
+  if( ! src ){
+    return '';
+  }
+  var paren = src.match(/\(([A-Z]{1,3}-[A-Z0-9]{2,})\)/i);
+  if( paren ){
+    return paren[1].toUpperCase();
+  }
+  src = src.replace(/,\s*\+\s*\d+\s*$/, '').trim();
+  var first = src.split(',')[0].trim();
+  var m = first.match(/^([A-Z]{1,3}-[A-Z0-9]{2,})\b/i);
+  if( m ){
+    return m[1].toUpperCase();
+  }
+  return parseRegionFromText(src, '');
+}
+
+function spotExtraParkRefs(spot, primaryRef){
+  var primary = String(primaryRef || (spot && spot.reference) || '').toUpperCase();
+  var bits = [];
+  if( ! spot ){
+    return [];
+  }
+  if( Array.isArray(spot.otherReferenceList) ){
+    bits = bits.concat(spot.otherReferenceList);
+  }
+  if( spot.otherReferences ){
+    bits = bits.concat(String(spot.otherReferences).split(','));
+  }
+  if( Array.isArray(spot.otherParks) ){
+    spot.otherParks.forEach(function(p){
+      if( p && p.reference ){
+        bits.push(p.reference);
+      }
+    });
+  }
+  return nferParkRefs(primary, '', bits.join(' '));
+}
+
+function isPotaHeaderChromeNode(n){
+  if( ! n || n.nodeType !== 1 || ! n.matches ){
+    return false;
+  }
+  return n.matches('.pota-panel, .header-actions, .mobile-header-actions, .flex-grow-1, .header-toolbar')
+    || !!(n.querySelector && n.querySelector('.pota-panel, .header-actions, .mobile-header-actions, #potaplus_toolbar, #potaplus_widgets, #potaplus_infostrip'));
+}
+
+function rescuePotaPlusChrome(mutations){
+  if( ! mutations || ! mutations.length ){
+    return false;
+  }
+  var ids = ['potaplus_toolbar', 'potaplus_widgets', 'potaplus_infostrip', 'scan_container'];
+  var rescued = false;
+  var i, j, m, n, k, id, el;
+  for( i = 0; i < mutations.length; i++ ){
+    m = mutations[i];
+    if( ! m.removedNodes ){
+      continue;
+    }
+    for( j = 0; j < m.removedNodes.length; j++ ){
+      n = m.removedNodes[j];
+      if( ! n || n.nodeType !== 1 ){
+        continue;
+      }
+      for( k = 0; k < ids.length; k++ ){
+        id = ids[k];
+        el = (n.id === id) ? n : (n.querySelector && n.querySelector('#' + id));
+        if( el ){
+          parkPotaPlusNode(el);
+          rescued = true;
+        }
+      }
+    }
+  }
+  return rescued;
+}
+
 function debounceFn(fn, wait){
   var t = 0;
   return function(){
@@ -569,11 +651,14 @@ function mutationsAffectSpots(mutations){
       if( isPotaPlusChromeNode(n) ){
         continue;
       }
+      if( isPotaHeaderChromeNode(n) ){
+        return true;
+      }
       if( n.matches && (n.matches('tr, .v-card, .v-col, [data-spot-activator], .spot-card, [ext-spot]') || (n.querySelector && n.querySelector('tr, [data-spot-activator], .spot-card, [ext-spot]'))) ){
         return true;
       }
     }
-    if( m.target && m.target.closest && m.target.closest('tr, [data-spot-activator], .spot-card, [ext-spot], tbody, .v-row') && ! isPotaPlusChromeNode(m.target) ){
+    if( m.target && m.target.closest && m.target.closest('tr, [data-spot-activator], .spot-card, [ext-spot], tbody, .v-row, .pota-panel, .header-actions') && ! isPotaPlusChromeNode(m.target) ){
       return true;
     }
   }

@@ -2,6 +2,31 @@
 
 ## Unreleased
 
+**pota.app compatibility (Dec 2026)**
+pota.app's 12–13 Dec spots work renamed the Region column to Location, Park to
+Park Name, and added first-class multi-park spots (`otherParks` /
+`otherReferences` on `GET /v1/spots`). Extension hooks are unchanged
+(`ext-hooks="1"` on `<html>`, same `ext-actv|ref|freq|mode|band` attributes and
+`ext-slot` names). Live table QSY/QSL/region presets still work against those
+hooks.
+
+Fixes from that survey:
+- Hide controls on table/list unmounts `.pota-panel`. The observer now treats
+  that header unmount as a spots mutation and moves POTAPlus chrome into
+  `#potaplus_park` before Vue destroys the nodes (1.11.1 only hid them in
+  place when they already sat in `.header-actions`).
+- Location cells may show a name (`Virginia (US-VA)`) or `GB-HAM, + 1` for a
+  multi-location park. Region filter / WAS / ADIF now keep the location code.
+- QSL n-fer and Spot+Log read extra parks from the page's spots store (plain
+  JSON, not Vue proxies), so a card that only shows "+N more" still fills
+  Park Ref #2+ and a re-spot keeps the other parks (`otherReferences`) the
+  way pota.app's own Re-Spot does.
+- Band fallback includes 630m / 2190m when `ext-band` is missing (pota.app
+  allowed those spots on 3 Dec).
+
+Proposed ship version: **1.11.3**. Manifest is still 1.11.2 until Curtis
+approves a release.
+
 **Extension internals (manifest still 1.11.2)**
 Logger / rig / rotor URL building lives in `include/potaplus-proxy.js`, so a
 new ham-app backend is one registry entry plus an Options `<option>` plus a

@@ -193,6 +193,15 @@ async function dumpPage(url, label, extra) {
       debugLogBox:
         document.getElementById('log_container_') &&
         getComputedStyle(document.getElementById('log_container_')).display !== 'none',
+      parkedToolbar: !!(
+        document.getElementById('potaplus_park') &&
+        document.getElementById('potaplus_park').querySelector('#potaplus_toolbar')
+      ),
+      extHooks: document.documentElement.getAttribute('ext-hooks'),
+      locationHeader: [...document.querySelectorAll('th')].some((th) =>
+        /^location$/i.test((th.innerText || '').replace(/\s+/g, ' ').trim())
+      ),
+      hideAttempt: window.__ppHideAttempt === true,
     };
   });
   await p.screenshot({ path: `shot-${tag}-${label}.png` }).catch(() => {});
@@ -209,7 +218,9 @@ const out = {
 out.spots = await dumpPage('https://pota.app/', 'spots');
 out.hashspots = await dumpPage('https://pota.app/#/', 'hashspots');
 out.card = await dumpPage('https://pota.app/', 'card', async (p) => {
-  const changed = await p.evaluate(() => {
+  // Native <select> under the Vuetify View picker does not update Pinia;
+  // viewMode lives on the config store.
+  await p.evaluate(() => {
     const sel = [...document.querySelectorAll('select')].find((el) =>
       [...el.options].some((o) => o.value === 'card')
     );
@@ -217,27 +228,36 @@ out.card = await dumpPage('https://pota.app/', 'card', async (p) => {
       sel.value = 'card';
       sel.dispatchEvent(new Event('change', { bubbles: true }));
       sel.dispatchEvent(new Event('input', { bubbles: true }));
-      return 'select';
     }
-    return '';
-  });
-  if (!changed) {
-    await p.evaluate(() => {
-      const app = document.querySelector('#app') && document.querySelector('#app').__vue_app__;
-      const pinia = app && app.config && app.config.globalProperties && app.config.globalProperties.$pinia;
-      try {
-        if (pinia && pinia._s) {
-          const spots = pinia._s.get && pinia._s.get('spots');
-          if (spots) {
-            if (spots.viewMode != null) spots.viewMode = 'card';
-            if (spots.$state && spots.$state.viewMode != null) spots.$state.viewMode = 'card';
-            if (typeof spots.setViewMode === 'function') spots.setViewMode('card');
-          }
+    const app = document.querySelector('#app') && document.querySelector('#app').__vue_app__;
+    const pinia = app && app.config && app.config.globalProperties && app.config.globalProperties.$pinia;
+    try {
+      if (pinia && pinia._s) {
+        const config = pinia._s.get && pinia._s.get('config');
+        if (config) {
+          if (config.viewMode != null) config.viewMode = 'card';
+          if (config.$state && config.$state.viewMode != null) config.$state.viewMode = 'card';
         }
-      } catch (e) {}
-    });
-  }
+        pinia._s.forEach((s) => {
+          if (s.viewMode != null) s.viewMode = 'card';
+          if (s.$state && s.$state.viewMode != null) s.$state.viewMode = 'card';
+          if (typeof s.setViewMode === 'function') s.setViewMode('card');
+        });
+      }
+    } catch (e) {}
+  });
   await p.waitForTimeout(4000);
+});
+out.hide = await dumpPage('https://pota.app/', 'hide', async (p) => {
+  const btn = p.locator('button:has-text("Hide controls"), [aria-label*="Hide controls" i]').first();
+  const vis = await btn.isVisible().catch(() => false);
+  await p.evaluate((v) => {
+    window.__ppHideAttempt = !!v;
+  }, vis);
+  if (vis) {
+    await btn.click({ timeout: 5000 });
+    await p.waitForTimeout(1500);
+  }
 });
 out.activations = await dumpPage('https://pota.app/activations', 'activations');
 out.profile = await dumpPage('https://pota.app/profile/K2DW', 'profile');
@@ -272,6 +292,15 @@ if (out.activations.info.toolbar) fail.push('activations should not have spots t
 if (out.profile.info.toolbar) fail.push('profile should not have spots toolbar');
 if (!out.card.info.qsy && !out.card.info.cards) fail.push('card view did not render cards or QSY');
 if (out.card.info.cards && !out.card.info.qsy) fail.push('card view rendered but no QSY');
+if (out.hide && out.hide.info.hideAttempt && out.hide.info.toolbarInHeader) {
+  fail.push('Hide controls left toolbar in the header');
+}
+if (out.hide && out.hide.info.hideAttempt && !out.hide.info.toolbar && !out.hide.info.parkedToolbar) {
+  fail.push('Hide controls destroyed POTAPlus toolbar instead of parking it');
+}
+if (out.spots.info.extHooks && out.spots.info.extHooks !== '1') {
+  fail.push('pota.app ext-hooks version ' + out.spots.info.extHooks);
+}
 const typeErrs = []
   .concat(out.spots.logs, out.card.logs, out.activations.logs, out.profile.logs)
   .filter((l) => /TypeError|Uncaught/i.test(l));
