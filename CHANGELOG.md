@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v1.11.3 — 2026-12-16
+
 **pota.app compatibility (Dec 2026)**
 pota.app's 12–13 Dec spots work renamed the Region column to Location, Park to
 Park Name, and added first-class multi-park spots (`otherParks` /
@@ -24,10 +26,7 @@ Fixes from that survey:
 - Band fallback includes 630m / 2190m when `ext-band` is missing (pota.app
   allowed those spots on 3 Dec).
 
-Proposed ship version: **1.11.3**. Manifest is still 1.11.2 until Curtis
-approves a release.
-
-**Extension internals (manifest still 1.11.2)**
+**Extension internals**
 Logger / rig / rotor URL building lives in `include/potaplus-proxy.js`, so a
 new ham-app backend is one registry entry plus an Options `<option>` plus a
 proxy handler. pota.app page injection is a table in `background.js`
@@ -47,7 +46,8 @@ destructor. TCP ping is a connect; UDP ping stays bind-in-use. `/version`
 `data` is still the JSON string `{"version":"1.09.00"}`. New optional
 `/capabilities`. No packed 1.09.00 exe in this tree — pack on Windows (see
 ham-apps-proxy/README.md). 1.08.03 zip remains the last shipped exe.
-`ham-apps-proxy-wd4dan.pl` is untouched.
+`ham-apps-proxy-wd4dan.pl` is untouched. The `/omnirig/qsy` contract check is
+skipped on Windows so it cannot send a real QSY to a connected radio.
 
 ## Unreleased — changes from WD4DAN
 

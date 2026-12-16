@@ -192,9 +192,12 @@ try {
   const pingMiss = await get('/dxlab/dxkeeper/ping?__host=127.0.0.1&__port=1', proxyPort);
   eq('tcp ping down', JSON.parse(pingMiss.body).success, 0);
 
-  const omni = await get('/omnirig/qsy?freq=7200000&mode=LSB', proxyPort);
-  eq('omnirig linux status', omni.status, 500);
-  ok('omnirig linux error', /Win32|Windows/i.test(JSON.parse(omni.body).data || JSON.parse(omni.body).error || ''), omni.body);
+  // On Windows with OmniRig installed this would send a real QSY to the radio.
+  if (process.platform !== 'win32') {
+    const omni = await get('/omnirig/qsy?freq=7200000&mode=LSB', proxyPort);
+    eq('omnirig linux status', omni.status, 500);
+    ok('omnirig linux error', /Win32|Windows/i.test(JSON.parse(omni.body).data || JSON.parse(omni.body).error || ''), omni.body);
+  }
 
 } finally {
   if (child && !child.killed) {
