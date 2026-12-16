@@ -170,6 +170,48 @@ await p.waitForTimeout(700);
 const afterL = await p.evaluate(() => ({
   dialog: !!document.querySelector('[data-potaplus-log-dialog]'),
 }));
+await p.keyboard.press('Escape');
+await p.waitForTimeout(400);
+const nferClick = await p.evaluate(() => {
+  const btns = [...document.querySelectorAll('[data-marker=QSL_BTN]')];
+  const vis = btns.find((b) => {
+    const row = b.closest('tr, [data-spot-activator], .v-col') || b;
+    if (getComputedStyle(row).display === 'none') return false;
+    const refs = [...new Set(((row.innerText || '').match(/\b[A-Z]{1,3}-\d{3,5}\b/gi) || []).map((x) => x.toUpperCase()))];
+    return refs.length >= 2;
+  });
+  if (!vis) return { found: false };
+  vis.click();
+  return { found: true, park: vis.getAttribute('data-park_num') || '' };
+});
+await p.waitForTimeout(1500);
+const nferDlg = await p.evaluate(() => {
+  const dlg = document.querySelector('[data-potaplus-log-dialog]');
+  if (!dlg) return { visible: false, parks: [] };
+  return {
+    visible: true,
+    parks: ['PARKNUM2', 'PARKNUM3', 'PARKNUM4', 'PARKNUM5'].map((id) => document.getElementById(id)?.value || ''),
+  };
+});
+await p.keyboard.press('Escape');
+await p.waitForTimeout(400);
+const hideBtn = p.locator('button:has-text("Hide controls"), [aria-label*="Hide controls" i]').first();
+let hidden = { inHeader: false, parked: false, toolbar: true, clicked: false };
+try {
+  await hideBtn.click({ timeout: 5000 });
+  await p.waitForTimeout(1200);
+  hidden = await p.evaluate(() => ({
+    clicked: true,
+    inHeader: !!(
+      document.getElementById('potaplus_toolbar') &&
+      document.getElementById('potaplus_toolbar').closest('.header-actions, .pota-panel')
+    ),
+    parked: !!(document.getElementById('potaplus_park') && document.getElementById('potaplus_park').querySelector('#potaplus_toolbar')),
+    toolbar: !!document.getElementById('potaplus_toolbar'),
+  }));
+} catch (e) {
+  hidden = { clicked: false, inHeader: false, parked: false, toolbar: true, err: e.message };
+}
 
 await sw.evaluate(async () => {
   const cur = (await chrome.storage.local.get('options')).options || {};
@@ -203,7 +245,7 @@ const optionsUi = await opt.evaluate(() => ({
 }));
 await opt.close();
 
-const out = { before, afterUs, dialog, typedL, afterL, optionsUi, errors: errs };
+const out = { before, afterUs, dialog, typedL, afterL, nferClick, nferDlg, hidden, optionsUi, errors: errs };
 const fail = [];
 if (before.ver && !/1\.11\./.test(before.ver)) fail.push('version ' + before.ver);
 if (!before.toolbarInHeader) fail.push('toolbar not in header');
@@ -222,6 +264,11 @@ if (!dialog.hasState) fail.push('ADIF STATE missing from log URL ' + (dialog.url
 if (typedL.rst && /l/i.test(typedL.rst) && typedL.dialogs > 1) fail.push('L while typing opened another dialog');
 if (typedL.dialogs > 1) fail.push('second dialog while typing');
 if (!afterL.dialog) fail.push('L did not open log dialog');
+if (nferClick.found && nferDlg.visible && !nferDlg.parks.some(Boolean)) {
+  fail.push('multi-park QSL did not fill Park Ref #2+ for ' + (nferClick.park || 'spot'));
+}
+if (hidden.clicked && hidden.inHeader) fail.push('Hide controls left toolbar in the header');
+if (hidden.clicked && !hidden.toolbar && !hidden.parked) fail.push('Hide controls destroyed toolbar');
 if (!optionsUi.presets || !optionsUi.nfer || !optionsUi.geo || !optionsUi.hunt || !optionsUi.alerts || !optionsUi.mute || !optionsUi.throttle || !optionsUi.keymap) {
   fail.push('options toggles missing');
 }

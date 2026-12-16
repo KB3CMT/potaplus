@@ -106,6 +106,12 @@ if ((await p.locator('.spot-card').count()) === 0) {
     const stores = [];
     try {
       if (pinia && pinia._s) {
+        const config = pinia._s.get && pinia._s.get('config');
+        if (config) {
+          stores.push('config');
+          if (config.viewMode != null) config.viewMode = 'card';
+          if (config.$state && config.$state.viewMode != null) config.$state.viewMode = 'card';
+        }
         pinia._s.forEach((s, name) => {
           stores.push(name);
           if (s.viewMode != null) s.viewMode = 'card';

@@ -68,10 +68,37 @@
         return s && (s.activator || '').toUpperCase() === call && (s.reference || '').toUpperCase() === ref;
       }) || null;
     } catch (e) {}
-    window.postMessage({
-      source: 'potaplus', type: 'OPERATORS', id: data.id, found: !!spot,
-      activator: spot ? spot.activator : data.call, operators: spot ? spot.operators || null : null
-    }, location.origin || '/');
+    // Pinia spots are Vue proxies; postMessage structured-clone cannot
+    // copy them. Send JSON-plain fields only.
+    function asPlain(v) {
+      if (v == null) {
+        return null;
+      }
+      if (typeof v !== 'object') {
+        return v;
+      }
+      try {
+        return JSON.parse(JSON.stringify(v));
+      } catch (e) {
+        return null;
+      }
+    }
+    try {
+      window.postMessage({
+        source: 'potaplus', type: 'OPERATORS', id: data.id, found: !!spot,
+        activator: spot ? String(spot.activator || '') : data.call,
+        operators: asPlain(spot && spot.operators),
+        reference: spot ? String(spot.reference || '') : data.reference,
+        locationDesc: spot ? String(spot.locationDesc || '') : '',
+        otherReferences: spot && spot.otherReferences ? String(spot.otherReferences) : null,
+        otherReferenceList: asPlain(spot && spot.otherReferenceList),
+        otherParks: asPlain(spot && spot.otherParks)
+      }, location.origin || '/');
+    } catch (e) {
+      window.postMessage({
+        source: 'potaplus', type: 'OPERATORS', id: data.id, found: false
+      }, location.origin || '/');
+    }
   });
 
   // After POTAPlus posts a re-spot, do what pota.app's own spot form does:

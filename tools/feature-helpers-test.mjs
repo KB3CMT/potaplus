@@ -119,6 +119,47 @@ eq(
   ['K-2222', 'K-3333']
 );
 eq('nfer caps at 4 extras', ctx.nferParkRefs('K-1001', 'K-2002,K-3003,K-4004,K-5005,K-6006', '').length, 4);
+eq('normalize code', ctx.normalizeLocationCode('US-FL'), 'US-FL');
+eq('normalize name (code)', ctx.normalizeLocationCode('Virginia (US-VA)'), 'US-VA');
+eq('normalize plus-n', ctx.normalizeLocationCode('GB-HAM, + 1'), 'GB-HAM');
+eq('normalize comma list', ctx.normalizeLocationCode('GB-HAM,GB-POR'), 'GB-HAM');
+eq('normalize empty', ctx.normalizeLocationCode(''), '');
+eq(
+  'extra parks from otherReferences',
+  ctx.spotExtraParkRefs({ reference: 'US-7879', otherReferences: 'US-4646,US-4559' }, 'US-7879'),
+  ['US-4646', 'US-4559']
+);
+eq(
+  'extra parks from otherParks objects',
+  ctx.spotExtraParkRefs({ otherParks: [{ reference: 'US-0720' }] }, 'US-4577'),
+  ['US-0720']
+);
+eq('extra parks skip primary', ctx.spotExtraParkRefs({ otherReferenceList: ['US-7879', 'US-4646'] }, 'US-7879'), ['US-4646']);
+
+const headerPanel = {
+  nodeType: 1,
+  matches(sel) { return String(sel).indexOf('.pota-panel') !== -1; },
+  querySelector() { return null; },
+};
+eq(
+  'header unmount affects spots',
+  ctx.mutationsAffectSpots([{ type: 'childList', addedNodes: [], removedNodes: [headerPanel] }]),
+  true
+);
+const parked = { id: 'potaplus_park', child: null, appendChild(c) { this.child = c; c.parentElement = this; return c; } };
+const origDoc2 = ctx.document;
+ctx.document = {
+  ...origDoc2,
+  getElementById(id) { return id === 'potaplus_park' ? parked : null; },
+  createElement() { return parked; },
+  documentElement: { appendChild() {} },
+  body: { appendChild() {} },
+};
+const toolbarEl = { id: 'potaplus_toolbar', style: {}, parentElement: { tagName: 'SPAN', id: 'ha', classList: { contains() { return false; } } } };
+ctx.parkPotaPlusNode(toolbarEl);
+eq('park always moves out of header-actions', toolbarEl.parentElement === parked, true);
+eq('parked display none', toolbarEl.style.display, 'none');
+ctx.document = origDoc2;
 
 const ny = ctx.adifGeoFromRegion('US-NY');
 eq('NY dxcc', ny && ny.dxcc, 291);

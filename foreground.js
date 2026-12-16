@@ -2050,10 +2050,19 @@ function postPotaSpot(opts){
     source: 'potaplus', // free text; pota.app shows it in the spot history (other apps send their own names)
     comments: opts.comments || ''
   };
-  _fetch(POTA_API + '/spot', {
-    method: 'POST',
-    headers: headers,
-    body: JSON.stringify(body)
+  var lookupCall = (opts.primaryCall || String(opts.call || '').split(',')[0] || '').trim();
+  fetchSpotMeta(lookupCall, opts.park_num).then(function(meta){
+    if( meta ){
+      var extras = typeof spotExtraParkRefs === 'function' ? spotExtraParkRefs(meta, opts.park_num) : [];
+      if( extras.length ){
+        body.otherReferences = extras;
+      }
+    }
+    return _fetch(POTA_API + '/spot', {
+      method: 'POST',
+      headers: headers,
+      body: JSON.stringify(body)
+    });
   }).then(function(response){
     if( ! response ){
       return; // network error; _fetch already reported it
@@ -2186,28 +2195,38 @@ function openPotaPlusLogDialog(ctx){
     var rstEl = document.getElementById('RST_RCVD');
     if( rstEl ){ rstEl.focus(); }
   }, 50);
-  // Pre-fill Other Ops from a multi-operator spot (unless the user already typed some).
-  fetchSpotOperators(ctx.call, ctx.park_num).then(function(ops){
+  // Pre-fill Other Ops and n-fer extras from the page's spots store.
+  fetchSpotMeta(ctx.call, ctx.park_num).then(function(meta){
     var opsEl = card.querySelector('#OTHER_OPS');
+    var ops = meta ? spotOperatorList(meta) : (ctx.call ? [String(ctx.call).toUpperCase()] : []);
     var others = ops.filter(function(op){ return op !== (ctx.call || '').toUpperCase(); });
     if( opsEl && ! opsEl.value && others.length ){
       opsEl.value = others.join(', ');
     }
+    if( ! OPTIONS || ! OPTIONS.enableNferAutofill || ! meta ){
+      return;
+    }
+    var extras = typeof spotExtraParkRefs === 'function' ? spotExtraParkRefs(meta, ctx.park_num) : [];
+    extras.forEach(function(ref, i){
+      var el = card.querySelector('#PARKNUM' + (i + 2));
+      if( el && ! el.value ){
+        el.value = ref;
+      }
+    });
   });
 }
 
-// pota.app already holds the spot list (with "operators") in its page store;
+// pota.app already holds the spot list (operators, extra parks) in its page store;
 // ask the page bridge for it rather than re-fetching /v1/spots.
 var SPOT_OPS_REQ = 0;
-function fetchSpotOperators(call, park_num){
-  var fallback = call ? [call.toUpperCase()] : [];
+function fetchSpotMeta(call, park_num){
   return new Promise(function(resolve){
     var id = 'ops' + (++SPOT_OPS_REQ);
-    var timer = setTimeout(done, 1000, null); // bridge missing or slow: single operator
+    var timer = setTimeout(done, 1000, null);
     function done(data){
       clearTimeout(timer);
       window.removeEventListener('message', onMsg);
-      resolve(data && data.found ? spotOperatorList(data) : fallback);
+      resolve(data && data.found ? data : null);
     }
     function onMsg(ev){
       var d = ev && ev.data;
@@ -2217,6 +2236,12 @@ function fetchSpotOperators(call, park_num){
     }
     window.addEventListener('message', onMsg);
     window.postMessage({ source: 'potaplus', type: 'GET_OPERATORS', id: id, call: call, reference: park_num }, location.origin || '/');
+  });
+}
+function fetchSpotOperators(call, park_num){
+  var fallback = call ? [call.toUpperCase()] : [];
+  return fetchSpotMeta(call, park_num).then(function(data){
+    return data ? spotOperatorList(data) : fallback;
   });
 }
 
@@ -2529,7 +2554,8 @@ var FILTER_SIG = '';
 var paintSpots;
 if( observer == null ){
 observer = new MutationObserver(function(mutations){
-    if( ! mutationsAffectSpots(mutations) ){
+    var rescued = typeof rescuePotaPlusChrome === 'function' && rescuePotaPlusChrome(mutations);
+    if( ! rescued && ! mutationsAffectSpots(mutations) ){
 	return;
     }
     if( paintSpots ){
@@ -2629,9 +2655,7 @@ paintSpots = debounceFn(function(){
       park_name = normalizeParkName(park_name, false);
       var park_region = (objs.park_region && objs.park_region.innerText) ? objs.park_region.innerText.replace(/\n.+/,'').trim() : '';
       park_region = park_region.replace(/(0|\d+\/\d+)$/,'').trim();
-      if( ! park_region ){
-	park_region = parseRegionFromText(row.innerText, park_num);
-      }
+      park_region = normalizeLocationCode(park_region) || parseRegionFromText(row.innerText, park_num);
       var park_program = park_region.replace(/-.+/,'');
       if( LISTMODE ){
 	      park_num = park_num.replace(/\s.+/, '');
@@ -2677,6 +2701,8 @@ paintSpots = debounceFn(function(){
 	    :	freq >=    5000 ?  '60M'
 	    :	freq >=    3500 ?  '80M'
 	    :	freq >=    1800 ? '160M'
+	    :	freq >=     472 ? '630M'
+	    :	freq >=     135 ? '2190M'
 	    :			'' // unknown
       ;
       if( hook('band') ){
