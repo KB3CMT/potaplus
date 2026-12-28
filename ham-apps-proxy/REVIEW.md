@@ -15,9 +15,9 @@ rebuild, and the standalone wd4dan zip are still stored. Findings B1–B12 and
 P1–P6 originally described 1.08.01; the table marks what 1.09.00 changed.
 
 POTA Plus mostly issues `fetch` to `http://localhost:8073/...` (host permissions
-cover localhost). Logging ping uses `response.ok` (HTTP status). QSY/log bodies
-are not parsed for `success` / `data` today, but the JSON envelope is still the
-external API.
+cover localhost). Logging ping uses `response.ok` (HTTP status) and the JSON
+`success` field (`0` / `false` is a failure even on HTTP 200). The JSON envelope
+is still the external API.
 
 ## 1.09.00
 
@@ -37,12 +37,17 @@ external API.
 
 Left as-is (low value or needs a ham-app on the box):
 
-- B8 Logger32 default port 52001 (override with `__port` / Options)
+- B8 Logger32 default port 52001 (override with `__port` / Options). Documented
+  in source, README, and Options; default unchanged so existing users keep working.
 - B9 OmniRig SSB = USB
-- B10 empty handler return → HTTP 500
 - P2 TCP read still waits up to 1s if the peer keeps the socket open
 - P3 no connection pool
 - P5 / P6 JSON encode and single-threaded HTTP are noise next to P1
+
+Addressed in this source (still `$VER` 1.09.01, no packed exe):
+
+- B10 empty handler `return` is HTTP 200 / `success: 0` (`empty request`) instead of 500
+- Empty WD4DAN `/aclog` (no CMD keys) is the same empty-request path, not success after looping nothing
 
 ## Changed in 1.08.03 (still true)
 

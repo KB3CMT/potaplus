@@ -45,7 +45,7 @@ p.on('request', (r) => {
 });
 await p.goto('https://pota.app/', { waitUntil: 'domcontentloaded' });
 await p.waitForSelector('[data-marker=QSL_BTN]', { timeout: 40000 });
-await p.click('input#btn_qsy, input.potaplus-qsy');
+await p.click('input.potaplus-qsy');
 await p.waitForTimeout(800);
 await p.click('[data-marker=QSL_BTN]');
 await p.waitForTimeout(1500);

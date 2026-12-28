@@ -23,7 +23,6 @@ chrome.runtime.onInstalled.addListener(() => {
     }
     // "options" key didn't exist, so create defaults.
     chrome.storage.local.set({
-	name: "Jack",
 	selectedcall: "0E0=NONE=0E0",
 	options: {
 		enableNeededWAS: true,
@@ -243,37 +242,5 @@ console.log("SET COMPRESSED:", k, JSON.stringify(request.payload).length, "=>", 
 	    sendResponse({ message: 'fail', error: String(err) });
 	  });
 	return true;
-    }
-
-    if (request.message === 'get_name') {
-        chrome.storage.local.get('name', data => {
-            if (chrome.runtime.lastError) {
-                sendResponse({
-                    message: 'fail'
-                });
-
-                return;
-            }
-
-            sendResponse({
-                message: 'success',
-                payload: data.name
-            });
-        });
-
-        return true;
-    } else if (request.message === 'change_name') {
-        chrome.storage.local.set({
-            name: request.payload
-        }, () => {
-            if (chrome.runtime.lastError) {
-                sendResponse({ message: 'fail' });
-                return;
-            }
-
-            sendResponse({ message: 'success' });
-        })
-
-        return true;
     }
 });

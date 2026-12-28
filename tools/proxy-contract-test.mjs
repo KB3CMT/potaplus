@@ -151,6 +151,20 @@ try {
   eq('404 status', missing.status, 404);
   ok('404 cors', missing.headers['access-control-allow-origin'] === '*', JSON.stringify(missing.headers));
 
+  const emptyDXk = await get('/dxlab/dxkeeper/log', proxyPort);
+  eq('empty dxkeeper status 200', emptyDXk.status, 200);
+  eq('empty dxkeeper success 0', JSON.parse(emptyDXk.body).success, 0);
+  ok('empty dxkeeper error', /empty request/i.test(JSON.parse(emptyDXk.body).error || ''), emptyDXk.body);
+
+  const emptyAc = await get('/aclog/', proxyPort);
+  eq('empty wd4dan aclog status 200', emptyAc.status, 200);
+  eq('empty wd4dan aclog success 0', JSON.parse(emptyAc.body).success, 0);
+
+  const logger32Backend = (capsJson.data.backends || []).find((b) => b.id === 'logger32');
+  const dxkBackend = (capsJson.data.backends || []).find((b) => b.id === 'dxkeeper');
+  eq('logger32 default port', logger32Backend && logger32Backend.port, 52001);
+  eq('logger32 shares dxkeeper default port', logger32Backend && logger32Backend.port, dxkBackend && dxkBackend.port);
+
   const t0 = Date.now();
   const log4 = await get(`/log4om/log?CALL=K1ABC&MODE=CW&FREQ=14.074&__host=127.0.0.1&__port=${udp.port}`, proxyPort);
   const udpMs = Date.now() - t0;

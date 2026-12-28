@@ -29,7 +29,7 @@ URL paths and query params are the same as 1.08.03, so POTA Plus 1.11.x works ag
 | `GET /dxlab/dxkeeper/{log,ping}` | TCP 52001 |
 | `GET /dxlab/commander/{CmdSetFreqMode,ping}` | TCP 52002 |
 | `GET /log4om/{log,ping}` | UDP 2239, fire-and-forget (no 1s read wait) |
-| `GET /logger32/{log,qsy,ping}` | TCP 52001 |
+| `GET /logger32/{log,qsy,ping}` | TCP 52001 (same default as DXKeeper; set `__port` if both run) |
 | `GET /omnirig/qsy?freq=&mode=` | COM; `__port` is Rig1 or Rig2 |
 | `GET /pst?QRA=` (or `AZIMUTH=`) | UDP 12000, fire-and-forget |
 | `GET /ping?__host&__port&__proto` | TCP: connect. UDP: bind-in-use |
@@ -42,6 +42,9 @@ To add a logger or rig: add a row to `%BACKENDS` and a `resp_*` in `src/ham-apps
 
 - Unknown paths use the same NPH CORS headers as other responses (`HTTP/1.1 404`) instead of a raw `HTTP/1.0 404` that could reset keep-alive clients
 - POD `pp` module list includes `-M Encode`, matching the pack command below
+- Empty handler `return` (missing params) is HTTP 200 / `success: 0` (`empty request`) instead of HTTP 500
+- Empty WD4DAN `/aclog/` (no CMD keys) is that same empty-request path
+- Logger32 default TCP 52001 is unchanged and documented as sharing DXKeeper's port (`__port` still overrides)
 
 ## 1.09.00 vs 1.08.03
 
@@ -62,7 +65,7 @@ No new CPAN modules. Extra pack flags vs 1.08.03: `-M Encode -M Getopt::Long` (b
 
 | Path | sha256 | Size |
 | --- | --- | --- |
-| `src/ham-apps-proxy.pl` (1.09.01 source) | `48f233440b71679701f986c4c1dd42f451c558d5ab2ab58fcf7e08471689a6d4` | 20697 |
+| `src/ham-apps-proxy.pl` (1.09.01 source) | `988b061f21801bc342cef766ee0f7def39bef248e2668618d81835c20648a761` | 21790 |
 | `releases/ham-apps-proxy-1.08.03.zip` (last packed rebuild) | `b6ac5dea1f3473a3088823f68458c181738100230a26e7d839d552dd6c43ce92` | 4693171 |
 | `ham-apps-proxy.exe` inside that zip | `96e4dc77a9900de40bf4b0b31d205583a94c4ef32a105887e3847908552469f0` | 10268177 |
 | `releases/ham-apps-proxy-1.08.02.zip` (previous packed rebuild) | `27590aae29b1a9a6a5e2f12b3c7f72eb8d6f822605ca7e1a3bd2077b27ffca17` | 4693068 |
@@ -79,7 +82,7 @@ The `.pl` inside the 1.08.03 zip is the 1.08.03 script, not 1.09.01. The `.pl` i
 POTA Plus Options can pick **official K2DW** or **ham-apps-proxy-wd4dan**. Primary 1.09.01 (like 1.08.03) accepts both URL styles on one script/exe:
 
 1. **Official K2DW** — path commands such as `/aclog/updateandlog`, `/aclog/changemode`, `/aclog/changefreq`, `/aclog/sendrigcommand`, `/aclog/ADDADIFRECORD`. Markup / `writeINET` (TCP read + close).
-2. **WD4DAN** — query keys are raw `<CMD>...</CMD>` strings, often with `NN:` sort prefixes, e.g. `/aclog/?01:<CMD><ACTION><VALUE>CLEAR</VALUE></CMD>&02:<CMD>...`. Sorted keys, strip leading `NN:`, skip `keywords`, 50 ms pause between commands, send each key as the raw message via `writeINET` with `skip_read`. Stops on the first command that cannot be delivered; returns success after all commands.
+2. **WD4DAN** — query keys are raw `<CMD>...</CMD>` strings, often with `NN:` sort prefixes, e.g. `/aclog/?01:<CMD><ACTION><VALUE>CLEAR</VALUE></CMD>&02:<CMD>...`. Sorted keys, strip leading `NN:`, skip `keywords`, 50 ms pause between commands, send each key as the raw message via `writeINET` with `skip_read`. Stops on the first command that cannot be delivered; returns success after all commands. An empty `/aclog/` (no CMD keys) is `success: 0` / `empty request`, not success after looping nothing.
 
 If the last path segment is a K2DW-style command (UPDATEANDLOG, CHANGEFREQ, CHANGEMODE, SENDRIGCOMMAND, ADDADIFRECORD, and other single-token path commands; not `ACLOG` itself) **and** the query keys are not raw CMD keys, the official path is used. Otherwise the WD4DAN loop is used.
 

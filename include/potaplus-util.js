@@ -51,7 +51,7 @@ function parseCookie(str){
 
 function isPotaHost(){
   var h = location.hostname || '';
-  return h === 'pota.app' || h === 'www.pota.app' || h === 'dev.pota.app';
+  return h === 'pota.app' || h === 'dev.pota.app';
 }
 
 function isPotaDevHost(){
@@ -341,7 +341,18 @@ function whenPotaSessionReady(onReady, onFail, timeoutMs){
         try { window.dispatchEvent(new Event('potaplus-auth')); } catch (e2) {}
       });
     }
-    window.addEventListener('potaplus-auth', tick);
+    // One potaplus-auth listener for the page; each whenPotaSessionReady
+    // call registers its tick without stacking extra EventTargets.
+    if( ! window.__POTAPLUS_AUTH_TICKS__ ){
+      window.__POTAPLUS_AUTH_TICKS__ = [];
+      window.addEventListener('potaplus-auth', function(){
+        var ticks = window.__POTAPLUS_AUTH_TICKS__ || [];
+        for( var i = 0; i < ticks.length; i++ ){
+          try { ticks[i](); } catch (e3) {}
+        }
+      });
+    }
+    window.__POTAPLUS_AUTH_TICKS__.push(tick);
   } catch (e) {}
   tick();
   if( done ){
@@ -371,6 +382,10 @@ function isPotaDarkMode(){
     || document.documentElement.classList.contains('v-theme--dark')
     || (document.body && document.body.classList.contains('v-theme--dark'))
   );
+}
+
+function potaThemeClass(){
+  return isPotaDarkMode() ? 'v-theme--dark' : 'v-theme--light';
 }
 
 function qsFirst(selectors){
@@ -485,6 +500,69 @@ function fillExtSlot(root, name, node){
   return true;
 }
 
+function isPotaPlusOwnHost(el){
+  return !!(el && el.closest && el.closest('#potaplus_log_dialog, [data-potaplus-log-dialog], #potaplus_park, #potaplus_toolbar'));
+}
+
+function extSpotInjectionHost(el){
+  if( ! el || el.nodeType !== 1 ){
+    return null;
+  }
+  if( isPotaPlusOwnHost(el) ){
+    return null;
+  }
+  if( el.matches && el.matches('.spot-popup__spot') ){
+    return el;
+  }
+  var host = el.closest && (
+    el.closest('.spot-popup__spot')
+    || el.closest('[ext-spot]')
+    || el.closest('[data-spot-activator]')
+  );
+  if( host && ! isPotaPlusOwnHost(host) ){
+    return host;
+  }
+  if( el.getAttribute && el.getAttribute('ext-slot') ){
+    host = el.closest && (el.closest('.v-card') || el.closest('[role="dialog"]') || el.parentElement);
+    if( host && ! isPotaPlusOwnHost(host) ){
+      return host;
+    }
+  }
+  return null;
+}
+
+function collectExtSpotHosts(root){
+  root = root || (typeof document !== 'undefined' ? document : null);
+  if( ! root || ! root.querySelectorAll ){
+    return [];
+  }
+  var seen = [];
+  var out = [];
+  function add(el){
+    var host = extSpotInjectionHost(el);
+    if( ! host || seen.indexOf(host) !== -1 ){
+      return;
+    }
+    if( ! host.querySelector ){
+      return;
+    }
+    if( ! host.querySelector('[ext-slot="freq"], [ext-slot="btn-spot"]')
+        && ! (host.getAttribute && (host.getAttribute('ext-actv') || host.getAttribute('data-spot-activator'))) ){
+      return;
+    }
+    seen.push(host);
+    out.push(host);
+  }
+  Array.from(root.querySelectorAll('.spot-popup__spot')).forEach(add);
+  Array.from(root.querySelectorAll('.v-overlay--active [ext-slot="freq"], [role="dialog"] [ext-slot="freq"]')).forEach(add);
+  Array.from(root.querySelectorAll('.v-overlay--active [ext-slot="btn-spot"], [role="dialog"] [ext-slot="btn-spot"]')).forEach(add);
+  return out;
+}
+
+function isTableSpotRow(row){
+  return !!(row && row.tagName === 'TR' && row.cells);
+}
+
 function parseRegionFromText(text, parkRef){
   var src = String(text || '');
   var ref = String(parkRef || '').toUpperCase();
@@ -523,6 +601,164 @@ function normalizeLocationCode(text){
     return m[1].toUpperCase();
   }
   return parseRegionFromText(src, '');
+}
+
+function normalizeSpotFrequency(freq){
+  var s = String(freq == null ? '' : freq).replace(/[^\d.]/g, '');
+  if( ! s ){
+    return '';
+  }
+  var n = Number(s);
+  return Number.isFinite(n) ? String(n) : s;
+}
+
+function freqsMatch(a, b){
+  if( ! a || ! b ){
+    return false;
+  }
+  if( a === b ){
+    return true;
+  }
+  var na = Number(a);
+  var nb = Number(b);
+  if( Number.isFinite(na) && Number.isFinite(nb) ){
+    return Math.abs(na - nb) < 0.05;
+  }
+  return false;
+}
+
+function locationDescFromSpotsLocMap(locMap, activator, reference, frequency){
+  var call = String(activator || '').toUpperCase().trim();
+  var ref = String(reference || '').toUpperCase().trim();
+  var wantFreq = normalizeSpotFrequency(frequency);
+  if( ! locMap || typeof locMap !== 'object' || ! call || ! ref ){
+    return '';
+  }
+  var key;
+  if( wantFreq ){
+    key = call + '|' + ref + '|' + wantFreq;
+    if( locMap[key] ){
+      return normalizeLocationCode(locMap[key]) || String(locMap[key]).trim();
+    }
+    var keys = Object.keys(locMap);
+    var i, parts, mapped;
+    for( i = 0; i < keys.length; i++ ){
+      if( keys[i].indexOf(call + '|' + ref + '|') !== 0 ){
+        continue;
+      }
+      parts = keys[i].split('|');
+      if( freqsMatch(wantFreq, normalizeSpotFrequency(parts[2])) ){
+        mapped = locMap[keys[i]];
+        return normalizeLocationCode(mapped) || String(mapped).trim();
+      }
+    }
+  }
+  key = call + '|' + ref;
+  if( locMap[key] ){
+    return normalizeLocationCode(locMap[key]) || String(locMap[key]).trim();
+  }
+  return '';
+}
+
+function readSpotsLocMap(){
+  try {
+    if( typeof sessionStorage === 'undefined' ){
+      return {};
+    }
+    var raw = sessionStorage.getItem('POTAPLUS_SPOTS_LOC');
+    if( ! raw ){
+      return {};
+    }
+    var o = JSON.parse(raw);
+    return o && typeof o === 'object' && ! Array.isArray(o) ? o : {};
+  } catch (e) {
+    return {};
+  }
+}
+
+// Phone List (Dec 23) can hide the Location column. Region filter, Needed-only
+// and WAS/Locations badges then need locationDesc from the cached spots feed
+// (activator + reference, preferring a frequency match).
+function locationDescFromSpotsFeed(feed, activator, reference, frequency, locMap){
+  var call = String(activator || '').toUpperCase().trim();
+  var ref = String(reference || '').toUpperCase().trim();
+  var wantFreq = normalizeSpotFrequency(frequency);
+  if( ! call || ! ref ){
+    return '';
+  }
+  function fromEntry(entry){
+    if( ! entry || typeof entry !== 'object' ){
+      return '';
+    }
+    var comments = Array.isArray(entry.comments) ? entry.comments : [];
+    var fallback = entry.locationDesc
+      ? (normalizeLocationCode(entry.locationDesc) || String(entry.locationDesc).trim())
+      : '';
+    var i, c, loc, cFreq;
+    for( i = 0; i < comments.length; i++ ){
+      c = comments[i];
+      if( ! c || typeof c !== 'object' ){
+        continue;
+      }
+      loc = c.locationDesc ? (normalizeLocationCode(c.locationDesc) || String(c.locationDesc).trim()) : '';
+      if( ! loc ){
+        continue;
+      }
+      cFreq = normalizeSpotFrequency(c.frequency);
+      if( wantFreq && cFreq && freqsMatch(wantFreq, cFreq) ){
+        return loc;
+      }
+      if( ! fallback ){
+        fallback = loc;
+      }
+    }
+    return fallback;
+  }
+  if( feed && typeof feed === 'object' ){
+    var byCall = feed[call];
+    if( byCall && typeof byCall === 'object' ){
+      var got = fromEntry(byCall[ref] || byCall[String(reference || '')]);
+      if( got ){
+        return got;
+      }
+    }
+  }
+  return locationDescFromSpotsLocMap(locMap || readSpotsLocMap(), call, ref, frequency);
+}
+
+function locationDescLooksMulti(loc){
+  var s = String(loc || '').trim();
+  if( ! s ){
+    return false;
+  }
+  return s.indexOf(',') !== -1 || /\+\s*\d+/.test(s);
+}
+
+// pota.app (13 Dec 2026) requires locationDesc on its own Spot form for
+// multi-location parks. Single-location parks still work without it — the
+// API fills the only location, which is why we omit locationDesc in the
+// common case (sending a guessed value re-opens the location picker).
+// When the live spot already has a locationDesc and the park/spot is
+// multi-location, copy that active value. Never invent one from park stats
+// alone if the live spot has none.
+function spotLocationDescForPost(meta, parkInfo){
+  var live = meta && meta.locationDesc != null ? String(meta.locationDesc).trim() : '';
+  var parkLoc = parkInfo && parkInfo.locationDesc != null ? String(parkInfo.locationDesc).trim() : '';
+  var multi = locationDescLooksMulti(live) || locationDescLooksMulti(parkLoc);
+  if( ! multi ){
+    return '';
+  }
+  if( ! live ){
+    return '';
+  }
+  return normalizeLocationCode(live) || live.split(',')[0].trim();
+}
+
+function proxyJsonIndicatesFailure(body){
+  if( ! body || typeof body !== 'object' ){
+    return false;
+  }
+  return body.success === 0 || body.success === false;
 }
 
 function spotExtraParkRefs(spot, primaryRef){
@@ -647,11 +883,11 @@ function mutationsAffectSpots(mutations){
       if( isPotaHeaderChromeNode(n) ){
         return true;
       }
-      if( n.matches && (n.matches('tr, .v-card, .v-col, [data-spot-activator], .spot-card, [ext-spot]') || (n.querySelector && n.querySelector('tr, [data-spot-activator], .spot-card, [ext-spot]'))) ){
+      if( n.matches && (n.matches('tr, .v-card, .v-col, [data-spot-activator], .spot-card, [ext-spot], .spot-popup__spot, .v-overlay--active, [role="dialog"]') || (n.querySelector && n.querySelector('tr, [data-spot-activator], .spot-card, [ext-spot], .spot-popup__spot, [ext-slot="freq"]'))) ){
         return true;
       }
     }
-    if( m.target && m.target.closest && m.target.closest('tr, [data-spot-activator], .spot-card, [ext-spot], tbody, .v-row, .pota-panel, .header-actions') && ! isPotaPlusChromeNode(m.target) ){
+    if( m.target && m.target.closest && m.target.closest('tr, [data-spot-activator], .spot-card, [ext-spot], .spot-popup__spot, tbody, .v-row, .pota-panel, .header-actions, .v-overlay--active, [role="dialog"]') && ! isPotaPlusChromeNode(m.target) ){
       return true;
     }
   }
@@ -659,7 +895,9 @@ function mutationsAffectSpots(mutations){
 }
 
 function observeRootForPota(){
-  return document.querySelector('main') || document.querySelector('#app') || document.body;
+  // Overlays (map popups, phone-list detail) teleport to #app or body,
+  // so watching only <main> misses those ext-slot hosts.
+  return document.querySelector('#app') || document.body || document.querySelector('main');
 }
 
 function pokeMainTable(){
@@ -1045,13 +1283,24 @@ function waitForPotaDom(isReady, cb, timeoutMs){
 }
 
 function watchPotaRoute(handler){
+  if( typeof handler === 'function' ){
+    window.__POTAPLUS_ROUTE_HANDLERS__ = window.__POTAPLUS_ROUTE_HANDLERS__ || [];
+    window.__POTAPLUS_ROUTE_HANDLERS__.push(handler);
+  }
+  if( window.__POTAPLUS_ROUTE_WATCH__ ){
+    return;
+  }
+  window.__POTAPLUS_ROUTE_WATCH__ = true;
   var last = getPotaRoute();
   var check = function(){
     var now = getPotaRoute();
     if( now !== last ){
       var prev = last;
       last = now;
-      handler(now, prev);
+      var handlers = window.__POTAPLUS_ROUTE_HANDLERS__ || [];
+      for( var i = 0; i < handlers.length; i++ ){
+        try { handlers[i](now, prev); } catch (e) {}
+      }
     }
   };
   window.addEventListener('popstate', check);
@@ -1075,7 +1324,7 @@ function watchPotaRoute(handler){
     }
     window.addEventListener('potaplus-route', check);
   } catch (e) {}
-  setInterval(check, 700);
+  window.__POTAPLUS_ROUTE_TIMER__ = setInterval(check, 700);
 }
 
 function comparePotaPlusVersions(a, b){

@@ -98,6 +98,9 @@ BEGIN {
     aclog      => { path => '/aclog',             proto => 'tcp',  port => 1100,  ping => 0 },
     dxkeeper   => { path => '/dxlab/dxkeeper',    proto => 'tcp',  port => 52001, ping => 1 },
     log4om     => { path => '/log4om',            proto => 'udp',  port => 2239,  ping => 1 },
+    # Logger32's documented default TCP port is 52001, the same as DXKeeper.
+    # Keep that default so existing installs and empty Options Port / __port
+    # keep working. If both apps listen, set __port (Options > Port) for one.
     logger32   => { path => '/logger32',          proto => 'tcp',  port => 52001, ping => 1 },
     commander  => { path => '/dxlab/commander',   proto => 'tcp',  port => 52002, ping => 1 },
     omnirig    => { path => '/omnirig',           proto => 'com',  port => undef, ping => 0 },
@@ -153,11 +156,34 @@ BEGIN {
     }
 
     if (ref($handler) eq 'CODE') {
-      my ($ok, $output, $errors) = eval { $handler->($cgi) };
+      my @got = eval { $handler->($cgi) };
+      if ($@) {
+        print $cgi->header(
+          -type   => 'application/json',
+          -nph    => 1,
+          -status => 500,
+          cors_headers(),
+        );
+        print JSON::encode_json({
+          success   => 0,
+          path_info => $cgi->path_info(),
+          error     => $@,
+          data      => undef,
+        });
+        return;
+      }
+      my ($ok, $output, $errors) = @got;
+      my $empty = !@got;
+      if ($empty) {
+        # Handlers `return;` on missing params. That is not a server crash.
+        $ok = 0;
+        $output = undef;
+        $errors = 'empty request';
+      }
       print $cgi->header(
         -type   => 'application/json',
         -nph    => 1,
-        -status => ($ok ? 200 : 500),
+        -status => ($empty || $ok) ? 200 : 500,
         cors_headers(),
       );
       no warnings 'uninitialized';
@@ -561,20 +587,26 @@ OMNIRIG CONSTANTS
       return writeINET($proto, $host, $port, $msg);
     }
 
+    my $sent = 0;
     foreach my $cmd (sort keys %$p) {
       next if $cmd eq 'keywords';
       next if !$cmd;
       $cmd =~ s/^\d+\://;
+      next if !$cmd;
       select(undef, undef, undef, 0.05);
       my ($ok, $response) = writeINET($proto, $host, $port, $cmd, 1);
       return 0, $response if !$ok;
+      $sent++;
     }
+    return if !$sent;
     return 1, '';
   }
 
 # http://localhost:8073/logger32/log?CALL=P5DX&RST_SENT=599&RST_RCVD=599&FREQ=1.84027&BAND=160M&MODE=CW&QSO_DATE=20170515&TIME_ON=210700&STATION_CALLSIGN=AA6YQ&TX_PWR=1500
   sub resp_logger32 {
     # https://www.logger32.net/files/Logger32_v4_User_Manual.pdf	Sections 31 & 32
+    # Default TCP 52001 matches DXKeeper. Override with __port; do not change
+    # the default (existing users and empty Options Port rely on it).
     return resp_adif_app($_[0], 52001, 'tcp', { wrap_command => 0, log_app_tab => 1 });
   }
 
