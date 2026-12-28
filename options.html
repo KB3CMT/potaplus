@@ -52,7 +52,7 @@
 	      <input id="enableMyAwards" type="checkbox"> Enable My Awards Summary
 	    </div>
 	    <div class="optionSetting">
-	      <input id="enableNeededParks" type="checkbox"> Needed Parks badge (Activations page; the spots page now has pota.app's own NEED pill)
+	      <input id="enableNeededParks" type="checkbox"> Park QSO-count badge on Activations (pota.app already shows NEED / ATNO / N1CC / repeat-hunt / Op 2 Op chips there)
 	    </div>
 	    <div class="optionSetting">
 	      <input id="enableNeededWAS" type="checkbox"> Enable Needed WAS
@@ -62,7 +62,7 @@
 	    </div>
 
 		<h4>POTA.APP Customization</h4>
-		<div style="margin:8px 10px; font-size:smaller">pota.app now has its own Band, Mode, Program, QRT, Age, Hidden, Need/ATNO and hunted filters, a per-spot Hide button, NEED/ATNO pills, N1CC and Op-to-Op chips, RBN/PSKReporter links and a column picker (hide Spotter/Comments). POTAPlus keeps what the site does not do: QSY, logging, Spot+Log, Region filter, WAS/Locations badges, SFI/A/K, clock and award widgets.</div>
+		<div style="margin:8px 10px; font-size:smaller">pota.app now has its own Band, Mode, Program, QRT, Age, Hidden, Need/ATNO and hunted filters, a per-spot Hide button, NEED/ATNO pills, N1CC and Op-to-Op chips on both Spots and Activations, RBN/PSKReporter links and a column picker (hide Spotter/Comments). POTAPlus keeps what the site does not do: QSY, logging, Spot+Log, Region filter, WAS/Locations badges, Activations park QSO-count, SFI/A/K, clock and award widgets.</div>
 	    <div class="optionSetting">
 		    <input id="enableSpotFilters" type="checkbox"> Region filter (hide spots by region)
 	    </div>
@@ -149,7 +149,7 @@
 			  <b>Target Application</b><br/>
 			  Hostname: <input id="qsy_target_host" type="text" value="" placeholder="default"> Can be name or IP. Default: localhost (127.0.0.1)<br/>
 			  Port: <input id="qsy_target_port" type="text" value="" placeholder="default">
-			  Defaults: Commander=52002, ACLog=1100, Logger32=52001, OmniRig=Rig1</br>
+			  Defaults: Commander=52002, ACLog=1100, Logger32=52001 (same TCP port as DXKeeper — set Port if both run), OmniRig=Rig1</br>
 			  &nbsp;&nbsp;&nbsp;&nbsp;
 				For OmniRig, the "Port" value is used for radio selection, and can specify "Rig2".
 			  <br/>
@@ -238,7 +238,7 @@
 			  <b>Target Application</b><br/>
 			  Hostname: <input id="log_target_host" type="text" value="" placeholder="default"> Can be name or IP. Default: localhost (127.0.0.1)<br/>
 			  Port: <input id="log_target_port" type="text" value="" placeholder="default">
-			  Defaults: DXKeeper=52001, Log4OM=2239, ACLog=1100, Logger32=52001
+			  Defaults: DXKeeper=52001, Log4OM=2239, ACLog=1100, Logger32=52001 (Logger32 shares DXKeeper's default port; set Port / __port if both run)
 			  <br/>
 			</div>
 			<div class="setting2" id="logHamAppsProxy">

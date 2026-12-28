@@ -84,6 +84,7 @@
       }
     }
     try {
+      publishSpotsLoc();
       window.postMessage({
         source: 'potaplus', type: 'OPERATORS', id: data.id, found: !!spot,
         activator: spot ? String(spot.activator || '') : data.call,
@@ -199,8 +200,33 @@
     }
   }
 
+  function publishSpotsLoc() {
+    try {
+      var pinia = getPinia();
+      var spots = pinia && pinia.state && pinia.state.value && pinia.state.value.spots && pinia.state.value.spots.spots;
+      var map = {};
+      (Array.isArray(spots) ? spots : []).forEach(function (s) {
+        if (!s) {
+          return;
+        }
+        var call = String(s.activator || '').toUpperCase();
+        var ref = String(s.reference || '').toUpperCase();
+        var loc = String(s.locationDesc || '');
+        if (!call || !ref || !loc) {
+          return;
+        }
+        map[call + '|' + ref] = loc;
+        if (s.frequency != null && String(s.frequency) !== '') {
+          map[call + '|' + ref + '|' + String(s.frequency)] = loc;
+        }
+      });
+      sessionStorage.setItem('POTAPLUS_SPOTS_LOC', JSON.stringify(map));
+    } catch (e) {}
+  }
+
   function harvest() {
     fromAmplify();
+    publishSpotsLoc();
     var found = fromPinia();
     if (found && found.token) {
       return publish(found.callsign, found.token);
@@ -212,12 +238,17 @@
   }
 
   var n = 0;
+  function keepSpotsLocFresh() {
+    setInterval(publishSpotsLoc, 2000);
+  }
   if (harvest()) {
+    keepSpotsLocFresh();
     return;
   }
   var iv = setInterval(function () {
     if (harvest() || ++n > 80) {
       clearInterval(iv);
+      keepSpotsLocFresh();
     }
   }, 250);
 })();

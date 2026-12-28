@@ -77,7 +77,6 @@ window.__POTAPLUS_FG__ = true;
 var session_info = getPOTASettings();
 var potaSettings = session_info.potaSettings;
 var TOKEN = session_info.apiToken;
-var THEMECLASS = potaSettings.darkMode ? 'theme--dark' : 'theme--light';
 var MYCALL = potaSettings.callsign;
 console.log("MYCALL: ", MYCALL);
 
@@ -89,7 +88,6 @@ function applyPotaPlusSession(s) {
   session_info = s;
   potaSettings = s.potaSettings;
   TOKEN = s.apiToken;
-  THEMECLASS = potaSettings.darkMode ? 'theme--dark' : 'theme--light';
   MYCALL = potaSettings.callsign;
   POTA_API_OPTS = getPotaApiOpts(TOKEN);
   console.log("MYCALL: ", MYCALL);
@@ -153,8 +151,7 @@ info.innerHTML = `
 		padding-top: 2px;
 		padding-bottom: 2px;
 	"
-	_class="ma-2 v-btn v-btn--is-elevated v-btn--has-bg theme--light v-size--default lightgreen"
-	class="title text-xs-left primary--text warning"
+	class="potaplus-btn title text-xs-left"
   />
 	<span id="label_ver" style="
 		font-family: monospace;
@@ -236,27 +233,49 @@ function _fetch(url, opts){
   if( label && ! label.innerText.match(/UPDATE/) ){
 	label.style.display = 'none';
   }
+  function reportFetchFailure(response, extra){
+		var s = `FAILED [${response && response.status}] ${response && response.statusText} (${which}) ${url}`;
+		if( extra ){
+			s += ' ' + extra;
+		}
+		_log(s);
+		console.log(s);
+		if( extra ){
+			_log(extra);
+			console.log(extra);
+		}
+		if( response && response.status == 403 ){
+			var expired = document.querySelector('#label_update');
+			if( expired ){
+				expired.innerHTML = 'REFRESH (F5) NEEDED (pota.app session expired)';
+				expired.style.display = '';
+			}
+		} else if( which == 'PROXY' ){
+			var label = document.querySelector('#label_update');
+			if( label && ! /ERROR/.test(label.innerText || '') ){
+				label.style.display = '';
+				label.innerHTML = 'ERROR -- Check options, ham-apps-proxy, and rig/logging/rotor apps';
+			}
+		}
+  }
   return fetch(url, opts)
 	.then(function(response) {
-//console.log(response ) ;
-		if (!response.ok
-//			|| (which=='PROXY' && ! response.payload.success ) // ham-apps-proxy calls are no-cors, so will always be "not ok" with response.status == 0
-		    ){
-			var s = `FAILED [${response.status}] ${response.statusText} (${which}) ${url}`;
-			_log(s);
-			_log(response.payload);
-			console.log(s);
-			console.log(response);
-			if( response.status == 403 ){
-				var expired = document.querySelector('#label_update');
-				if( expired ){
-					expired.innerHTML = 'REFRESH (F5) NEEDED (pota.app session expired)';
-					expired.style.display = '';
-				}
-			}
-			// throw Error(response.statusText);
+		if (!response.ok){
+			reportFetchFailure(response);
+			return response;
 		}
-		return response;
+		if( which !== 'PROXY' ){
+			return response;
+		}
+		return response.clone().json().then(function(body){
+			if( proxyJsonIndicatesFailure(body) ){
+				var extra = body && (body.error || body.data);
+				reportFetchFailure(response, extra ? String(extra) : 'success=0');
+			}
+			return response;
+		}).catch(function(){
+			return response;
+		});
 	})
 	.catch(err => {
 			var s = `FAILED: (${which}) ${url} ${err}`;
@@ -382,9 +401,6 @@ chrome.runtime.sendMessage({
 		clock();
         }
 	fetchSpaceWx();
-	if( OPTIONS.enableGreyLine && document.querySelector('#greyline_container') ){
-	    showWidgetImages(document.querySelector('#greyline_container'));
-	}
 	if( typeof applyInfoStripOptionVisibility === 'function' ){
 	    applyInfoStripOptionVisibility();
 	}
@@ -530,24 +546,34 @@ function updateActivationBio( call, park_num ){
   "source": "RBN",
   "comments": "RBN -14 dB via K9LC-#"
 } */
-    _fetch(`${POTA_API}/spot/comments/${encodeURIComponent(call)}/${encodeURIComponent(park_num)}`, POTA_API_OPTS)
-    .then(response => response.json())
-    .then(data => {
-	    var comments = Array.isArray(data) ? data : [];
-	    if( comments.length ){
-		return comments;
+    function asSpotList(data){
+	    if( Array.isArray(data) ){ return data; }
+	    if( data && Array.isArray(data.spots) ){ return data.spots; }
+	    return [];
+    }
+    // pota.app itself reads /v1/spots?activator=&reference=. Try that first;
+    // /spot/comments/{call}/{ref} is the older path and stays as fallback.
+    _fetch(POTA_API + '/v1/spots?activator=' + encodeURIComponent(call) + '&reference=' + encodeURIComponent(park_num), POTA_API_OPTS)
+    .then(function(r){ return r.json(); })
+    .then(function(data){
+	    var spots = asSpotList(data);
+	    if( spots.length ){
+		return spots;
 	    }
-	    return _fetch(POTA_API + '/v1/spots?activator=' + encodeURIComponent(call) + '&reference=' + encodeURIComponent(park_num), POTA_API_OPTS)
+	    return _fetch(`${POTA_API}/spot/comments/${encodeURIComponent(call)}/${encodeURIComponent(park_num)}`, POTA_API_OPTS)
 	      .then(function(r2){ return r2.json(); })
 	      .then(function(data2){
-		if( Array.isArray(data2) ){ return data2; }
-		if( data2 && Array.isArray(data2.spots) ){ return data2.spots; }
-		return comments;
+		var comments = asSpotList(data2);
+		return comments.length ? comments : spots;
 	      });
     })
     .then(comments => {
+	    var loc = '';
+	    (comments || []).forEach(function(c){
+		if( c && c.locationDesc && ! loc ){ loc = c.locationDesc; }
+	    });
 	    SPOTS_FEED[call] ||= {};
-	    SPOTS_FEED[call][park_num] = { updated:Date.now(), comments: Array.from(comments || []) };
+	    SPOTS_FEED[call][park_num] = { updated:Date.now(), comments: Array.from(comments || []), locationDesc: loc };
 	    sendChromeMessage("set__SPOTS_FEED",  SPOTS_FEED );
 	    updateSpotBio( SPOTS_FEED[call][park_num] );
     }).catch(function(){});
@@ -672,7 +698,7 @@ function updateParkBio( p ){
 			distanceInfo += `
 				&nbsp;
 				<span id="rotate_container"
-				  class="ma-2 v-btn v-btn--is-elevated v-btn--has-bg theme--light v-size--default secondary"
+				  class="potaplus-btn"
 				  style="
 					border-radius: 5px;
 					padding: 6px;
@@ -730,12 +756,8 @@ function updateBio( u ){
 	var attempts = data['stats']['attempts'] || {};
 	var div = document.querySelector('#bio_container_');
 	var title = document.querySelector('#bio_container_title');
-	var op2opBadge = false ?
-		`<span data-marker="OPS_HUNTED" class="v-badge__badge ${ u['ct'] ? 'accent' : 'warning' }" title="Total QSOs with ${data['callsign']}" style="display: NONE; position: relative; top:-3px">${u['ct']}</span>&nbsp;`
-		: '';
 	title.innerHTML = `
 		<span style="font-size:larger"> ${data['callsign']} </span>
-			${op2opBadge}
 			<span style="font-size:larger"> ${data['name']} </span>
 			<br/>
 	`;
@@ -756,27 +778,6 @@ function updateBio( u ){
 			${data['qth'] ? "Home QTH: "+data['qth'] : ''} <br/>
 		</span>
 	`;
-/*
-	/////////////////////////////////////////////
-	var box = document.querySelector('#bio_container');
-	box.value = '';
-	box.style.display = '';
-	var img = document.querySelector('#bio_container_img');
-	img.src = '';
-	img.style.display = '';
-	var data = u['bio'];
-	data['stats'] ||= {};
-	var otherCalls = data['other_callsigns'] || [];
-	img.src = `https://www.gravatar.com/avatar/${data['gravatar']}?s=100&d=identicon`;
-	box.value += data['callsign'] + "       " + otherCalls.join(', ') + "\n";
-	box.value += data['name'] + "\n";
-//	box.value += data['qth'] + "\n";
-//	box.value += data['stats']['awards'] + ' awards ' + data['stats']['endorsements'] + ' endorsements' + "\n";
-	var hunter = data['stats']['hunter'] || {};
-	box.value += 'Hunted ' + hunter['parks'] + ' parks ' + hunter['qsos'] + ' qsos' + "\n";
-	var attempts = data['stats']['attempts'] || {};
-	box.value += attempts['activations'] + ' Activations ' + attempts['parks'] + ' parks ' + attempts['qsos'] + ' qsos' + "\n";
-*/
 }
 
 function lookupOpHunted (call) {
@@ -1493,7 +1494,7 @@ function scanNext(delta, scanId, hops){   // delta=-1 for scan up, or +1 (defaul
 		return;
 	}
 	delta ||= 1;
-        var btns = Array.from( document.querySelectorAll('input#btn_qsy') );
+        var btns = Array.from( document.querySelectorAll('input.potaplus-qsy') );
 	if( ! btns.length ){
 		return;
 	}
@@ -1526,7 +1527,7 @@ function scanNext(delta, scanId, hops){   // delta=-1 for scan up, or +1 (defaul
     var scanHTML = `
 	&nbsp;
 	<span id="scan_container"
-	  class="ma-2 v-btn v-btn--is-elevated v-btn--has-bg theme--light v-size--default secondary"
+	  class="potaplus-btn"
 	  style="
 		display:none;
 		__background-color: greenyellow;
@@ -1715,19 +1716,6 @@ function scanNext(delta, scanId, hops){   // delta=-1 for scan up, or +1 (defaul
       paintSpaceWx();
       fetchSpaceWx();
 
-      var greyLineNode = document.createElement('div');
-      greyLineNode.setAttribute('id','greyline_container');
-      greyLineNode.classList.add("col-12", "col");
-      greyLineNode.style.display	= "none";
-      greyLineNode.style.borderRadius	= "5px";
-      greyLineNode.style.maxWidth	= "fit-content";
-      greyLineNode.style.padding	= "0px";
-      greyLineNode.style.marginLeft	= "10px";
-      greyLineNode.innerHTML = `
-	<a target="_blank" href="https://www.timeanddate.com/worldclock/sunearth.html"><img style="height: 40px" data-src="https://www.timeanddate.com/scripts/sunmap.php" /></a>
-      `;
-      getWidgetHost().appendChild(greyLineNode);
-
     var bioNode = document.createElement('div');
     bioNode.setAttribute('id','bio_container_');
     bioNode.classList.add("col-3", "col");
@@ -1831,7 +1819,7 @@ function createDiv( classes ){
 }
 function buildInputDiv(xs,sm){
   var div = createDiv(['flex', xs||'xs12', sm||'sm6'])
-	.appendChild( createDiv( ["v-input","v-input--is-label-active","v-input--is-dirty",THEMECLASS,"v-text-field","v-text-field--is-booted"] ) )
+	.appendChild( createDiv( ["v-input","v-input--is-label-active","v-input--is-dirty",potaThemeClass(),"v-text-field","v-text-field--is-booted"] ) )
 	.appendChild( createDiv(["v-input__control"]) )
 	.appendChild( createDiv(["v-input__slot"]) )
 	.appendChild( createDiv(["v-text-field__slot"]) )
@@ -1918,15 +1906,13 @@ function logBtnClick(e2, doReSpot){
 	setTimeout(() => {
 	  fetch( ping_url, {} )
 		.then(function(response) {
-		  if ( !response.ok // || ! data.success
-			){
-			var s = `PING FAILED [${response.status}] ${response.statusText}`;
+		  function pingFailed(extra){
+			var s = `PING FAILED [${response && response.status}] ${response && response.statusText}`;
+			if( extra ){ s += ' ' + extra; }
 			_log(ping_url);
 			_log(s);
-			_log( JSON.stringify(response) );
 			console.log(ping_url);
 			console.log(s);
-			console.log( JSON.stringify(response) );
 			alert("ERROR -- QSO NOT LOGGED");
 			var msg = "VERIFY THAT ham-apps-proxy.exe AND your logging app are RUNNING";
 			var pingLabel = document.querySelector('#label_update');
@@ -1935,7 +1921,18 @@ function logBtnClick(e2, doReSpot){
 			  pingLabel.style.display = '';
 			}
 		  }
-		  return response;
+		  if ( !response.ok ){
+			pingFailed();
+			return response;
+		  }
+		  return response.clone().json().then(function(body){
+			if( proxyJsonIndicatesFailure(body) ){
+			  pingFailed(body && (body.error || body.data) ? String(body.error || body.data) : 'success=0');
+			}
+			return response;
+		  }).catch(function(){
+			return response;
+		  });
 		});
 	}, pingDelay );
 	    }
@@ -2056,6 +2053,11 @@ function postPotaSpot(opts){
       var extras = typeof spotExtraParkRefs === 'function' ? spotExtraParkRefs(meta, opts.park_num) : [];
       if( extras.length ){
         body.otherReferences = extras;
+      }
+      var parkInfo = (PARK_INFO[opts.park_num] && PARK_INFO[opts.park_num].info) || {};
+      var loc = spotLocationDescForPost(meta, parkInfo);
+      if( loc ){
+        body.locationDesc = loc;
       }
     }
     return _fetch(POTA_API + '/spot', {
@@ -2344,7 +2346,7 @@ function clickQslForSelected(){
 	  if( ! btn ){
 	    continue;
 	  }
-	  var outer = LISTMODE ? row : (row.closest('[data-spot-activator], .v-col') || row);
+	  var outer = isTableSpotRow(row) ? row : (row.closest('[data-spot-activator], .v-col, .spot-popup__spot') || row);
 	  if( outer && outer.style.display === 'none' ){
 	    continue;
 	  }
@@ -2467,19 +2469,40 @@ function hourBetween(t, start, end){
 
 function collectSpotRows(){
   detectLayout();
-  if( ! MAINTABLE ){
-    return [];
+  var seen = [];
+  var rows = [];
+  function add(el){
+    if( ! el || seen.indexOf(el) !== -1 ){
+      return;
+    }
+    if( isPotaPlusOwnHost(el) ){
+      return;
+    }
+    seen.push(el);
+    rows.push(el);
   }
-  if( LISTMODE && MAINTABLE.rows ){
-    return Array.from(MAINTABLE.rows);
+  if( MAINTABLE ){
+    if( LISTMODE && MAINTABLE.rows ){
+      Array.from(MAINTABLE.rows).forEach(add);
+    } else {
+      Array.from(MAINTABLE.querySelectorAll('[data-spot-activator], [ext-spot], .spot-card')).forEach(add);
+    }
   }
-  return Array.from(MAINTABLE.querySelectorAll('[data-spot-activator], [ext-spot], .spot-card'));
+  collectExtSpotHosts(document).forEach(function(el){
+    var nested = seen.some(function(r){ return r !== el && r.contains && r.contains(el); });
+    if( nested ){
+      return;
+    }
+    add(el);
+  });
+  return rows;
 }
 
 function mapSpotCells(row){
-  var cells = LISTMODE && row.cells ? row.cells : [];
+  var tableRow = isTableSpotRow(row);
+  var cells = tableRow && row.cells ? row.cells : [];
   var objs;
-  if( LISTMODE ){
+  if( tableRow ){
     var cmap = mapTableColumns(row.closest('table'), SPOT_COLUMN_ALIASES);
     var lastIdx = cells.length ? cells.length - 1 : 0;
     objs = {
@@ -2580,7 +2603,8 @@ paintSpots = debounceFn(function(){
       ensureInfoStrip();
     });
     detectLayout();
-    if( ! MAINTABLE ){
+    var rows = collectSpotRows();
+    if( ! MAINTABLE && ! rows.length ){
 	return;
     }
 
@@ -2598,7 +2622,6 @@ paintSpots = debounceFn(function(){
 
     var SPOT_ATTRIBUTES = { "bands":{}, "modes":{}, "programs":{}, "regions":{} };
 
-    var rows = collectSpotRows();
     var COLOR1 = DARKMODE ? 'darkslategrey'	: 'lightgreen';
     var COLOR2 = DARKMODE ? 'dimgrey'		: 'inherit';
     var COLOR3 = DARKMODE ? 'black'		: 'inherit';
@@ -2609,12 +2632,13 @@ paintSpots = debounceFn(function(){
       if( closestAwardEarnedTable(row) ){
 	continue;
       }
-      if( LISTMODE && row.getAttribute && ! row.getAttribute('data-spot-activator') && ! extHook(row, 'actv') ){
+      var tableRow = isTableSpotRow(row);
+      if( tableRow && row.getAttribute && ! row.getAttribute('data-spot-activator') && ! extHook(row, 'actv') ){
 	continue;
       }
-      var cells = LISTMODE && row.cells ? row.cells : [];
+      var cells = tableRow && row.cells ? row.cells : [];
       var objs = mapSpotCells(row);
-      if( LISTMODE && !cells.length && !extHook(row, 'actv') ) {
+      if( tableRow && !cells.length && !extHook(row, 'actv') ) {
 	    continue;
       }
       var btnStyle = "border: 2px solid grey; border-radius: 5px; padding:3px;";
@@ -2629,8 +2653,8 @@ paintSpots = debounceFn(function(){
       var qsySlot = extSlot(row, 'freq');
       var freqOrig = hook('freq') || '';
       if( ! freqOrig && objs.freq ){
-	if( objs.freq.querySelector && objs.freq.querySelector('input#btn_qsy, input.potaplus-qsy') ){
-	  freqOrig = objs.freq.querySelector('input#btn_qsy, input.potaplus-qsy').getAttribute('data-freqorig') || '';
+	if( objs.freq.querySelector && objs.freq.querySelector('input.potaplus-qsy') ){
+	  freqOrig = objs.freq.querySelector('input.potaplus-qsy').getAttribute('data-freqorig') || '';
 	}else{
 	  freqOrig = (objs.freq.innerText || '').trim();
 	}
@@ -2656,7 +2680,6 @@ paintSpots = debounceFn(function(){
       var park_region = (objs.park_region && objs.park_region.innerText) ? objs.park_region.innerText.replace(/\n.+/,'').trim() : '';
       park_region = park_region.replace(/(0|\d+\/\d+)$/,'').trim();
       park_region = normalizeLocationCode(park_region) || parseRegionFromText(row.innerText, park_num);
-      var park_program = park_region.replace(/-.+/,'');
       if( LISTMODE ){
 	      park_num = park_num.replace(/\s.+/, '');
       }
@@ -2667,6 +2690,10 @@ paintSpots = debounceFn(function(){
       if( ! park_num ){
 	    continue;
       }
+      if( ! park_region ){
+	      park_region = locationDescFromSpotsFeed(SPOTS_FEED, call, park_num, hook('freq') || freqOrig);
+      }
+      var park_program = park_region.replace(/-.+/,'');
       var modeLog = freq.match(/\((.+)\)/);
       modeLog = modeLog != null ? modeLog[1] : (hook('mode') || 'SSB');
       freq = String(freq).replace(/ .+/,''); // freq is now numeric, in kHz
@@ -2749,10 +2776,11 @@ paintSpots = debounceFn(function(){
 		;
 		//timeObj.innerHTML = s;
 //		timeObj.prepend(s);
-		var time2 = timeObj.parentElement.querySelector('span#time_label');
+		var time2 = timeObj.parentElement.querySelector('span.potaplus-time-label');
 		if( ! time2 ){
 		  time2 = document.createElement('span');
-		  time2.setAttribute('id', 'time_label');
+		  time2.classList.add('potaplus-time-label');
+		  time2.setAttribute('data-potaplus', 'time-label');
 		  timeObj.parentElement.append(time2);
 		}
 		// TODO -- don't make this dependent upon enableSpotTimeAbbrv option.
@@ -2794,7 +2822,7 @@ paintSpots = debounceFn(function(){
 	hideSpot = !!SPOTS_TO_HIDE[park_region];
       }
     }
-    var outer = LISTMODE ? row : (row.closest('[data-spot-activator], .v-col') || row);
+    var outer = tableRow ? row : (row.closest('[data-spot-activator], .v-col, .spot-popup__spot') || row);
     if( outer ){
       outer.style.display = hideSpot ? 'none' : '';
     }
@@ -2809,7 +2837,7 @@ paintSpots = debounceFn(function(){
 	  objs.badges.setAttribute('data-marker','BADGE_HOLDER');
 	  objs.badges.classList.add('v-badge__wrapper');
 	  objs.badges.style.position='absolute';
-	  if( LISTMODE ){
+	  if( tableRow ){
 	    objs.badges.style.top='30px';
 	    objs.badges.style.left='20px';
 	  }
@@ -2843,7 +2871,7 @@ paintSpots = debounceFn(function(){
 	  var badge = document.createElement('span');
 	  badge.setAttribute('data-marker','LOCATIONS_HUNTED');
 	  badge.classList.add('v-badge__wrapper');
-	  if( LISTMODE ){
+	  if( tableRow ){
 	    badge.style.position='relative';
 	    badge.style.top='15px';
 	    badge.style.left='-15px';
@@ -2871,7 +2899,7 @@ paintSpots = debounceFn(function(){
 	  var badge = document.createElement('span');
 	  badge.setAttribute('data-marker','WAS_HUNTED');
 	  badge.classList.add('v-badge__wrapper');
-	  if( LISTMODE ){
+	  if( tableRow ){
 	    badge.style.position='relative';
 	    badge.style.top='10px';
 	    badge.style.left='-5px';
@@ -2897,20 +2925,20 @@ paintSpots = debounceFn(function(){
 //console.log("SPOT", {"call":call, "freq":freq, "band":band, "modeQsy":modeQsy, "modeLog":modeLog, "park_num":park_num, "park_region":park_region, "park_name":park_name } );
       var x = document.createElement('span');
       x.setAttribute('data-marker', 'QSY_BTN' );
-      var qsyCompact = LISTMODE || qsySlot; // the slot sits beside the site's own frequency text
+      var qsyCompact = tableRow || qsySlot; // the slot sits beside the site's own frequency text
       var qsyLabel = qsyCompact ? 'QSY' : 'QSY '+freqLabel;
       var qsyStyle = btnStyle;
       qsyStyle += qsyCompact ? '' : 'min-width:80%;';
       var btnType="button";
-      var btnClass = "ma-2 v-btn v-btn--is-elevated v-btn--has-bg theme--light v-size--default";
+      var btnClass = "potaplus-btn potaplus-qsy";
       if( !OPTIONS.enableQsy ){
 	btnType="radio";
 	qsyLabel = qsyCompact ? 'INFO' : 'INFO '+freqLabel;
 	qsyStyle = "transform:scale(2.5); margin-right:10px;";
-	btnClass = "";
+	btnClass = "potaplus-qsy";
       }
       x.innerHTML = `
-	<input id="btn_qsy"
+	<input data-potaplus="qsy"
 	    data-callsign="${escapeHtml(call)}"
 	    type='${btnType}'
 	    value='${escapeHtml(qsyLabel)}'
@@ -2923,7 +2951,7 @@ paintSpots = debounceFn(function(){
 	    data-freqorig="${escapeHtml(freqOrig)}"
 	    data-spotKey="${escapeHtml(spotKey)}"
 	    data-parknum="${escapeHtml(park_num)}"
-	    class="${btnClass} potaplus-qsy"
+	    class="${btnClass}"
 	    ${ call == selectedcall ? 'CHECKED' : '' }
 	    />
 	    ${ CARDMODE && ! qsySlot && ! OPTIONS.enableQsy ? escapeHtml(freqOrig) : '' }
@@ -2952,9 +2980,9 @@ paintSpots = debounceFn(function(){
       });
       if( qsySlot && qsySlot.parentElement ){
 	qsySlot.parentElement.prepend(x);
-      }else if( ! placeChrome(row, objs, x, 'freq', objs.freq, LISTMODE ? 'prepend' : 'append') ){
+      }else if( ! placeChrome(row, objs, x, 'freq', objs.freq, tableRow ? 'prepend' : 'append') ){
 	if( objs.freq ){
-	  if( LISTMODE ){ objs.freq.prepend(x); }
+	  if( tableRow ){ objs.freq.prepend(x); }
 	  else { objs.freq.append(x); }
 	}
       }
@@ -2987,7 +3015,7 @@ paintSpots = debounceFn(function(){
 	    value="QSL"
 	    style="${btnStyle}; min-width:auto; padding-left: 5px; padding-right: 5px"
 	    title="LOG ${escapeHtml(call)} @${escapeHtml(park_num)} ${escapeHtml(band)} ${escapeHtml(modeLog)}"
-	    class="ma-2 v-btn v-btn--is-elevated v-btn--has-bg theme--light v-size--default orange accent-1 black--text"
+	    class="potaplus-btn potaplus-qsl"
 	    data-freq="${escapeHtml(freq)}"
 	    data-band="${escapeHtml(band)}"
 	    data-mode="${escapeHtml(modeLog)}"
@@ -3051,7 +3079,7 @@ paintSpots = debounceFn(function(){
 	  freq: freq,
 	  band: band,
 	  park_name: park_name,
-	  locationDesc: parkInfo.locationDesc || '',
+	  locationDesc: parkInfo.locationDesc || locationDescFromSpotsFeed(SPOTS_FEED, call, park_num, freq) || '',
 	  comments: [commentsText, feedComments].filter(Boolean).join(' '),
 	  rowText: row.innerText || ''
 	});
@@ -3072,7 +3100,7 @@ paintSpots = debounceFn(function(){
 	    value="~"
 	    style="${btnStyle};background-color:${POTAPLUS_NEUTRAL} !important; color:inherit; min-width: unset;"
 	    title="Custom row toggle"
-	    class="ma-2 v-btn v-btn--is-elevated v-btn--has-bg theme--light v-size--default accent-1 black--text"
+	    class="potaplus-btn"
 	    data-call="${escapeHtml(call)}"
 	    data-spotKey="${escapeHtml(spotKey)}"
 	    data-toggle="${toggle}"
@@ -3128,6 +3156,7 @@ paintSpots = debounceFn(function(){
 ///////////////////////////////////////
     } // rows
 
+    if( MAINTABLE ){
     var filterHtml = `
 	<form class="potaplus-neutral" style="padding:8px; width: fit-content; border-radius:10px">
 		<b>HIDE SPOTS:</b>
@@ -3235,6 +3264,7 @@ paintSpots = debounceFn(function(){
     }
     } else if( filterObj ){
       filterObj.style.display = OPTIONS.enableSpotFilters ? '' : 'none';
+    }
     }
 
     setCurrentCallsignBackground(COLOR1);

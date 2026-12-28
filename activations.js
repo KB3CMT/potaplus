@@ -351,12 +351,9 @@ paintActivations = debounceFn(function(){
 	  badge.setAttribute('title', `Total QSOs with ${park_num}`);
 	  badge.innerHTML = `${hunted.qsos}`;
           objs.badges.append(badge);
-        }else if( ! OPTIONS.enableNeededLocations ){
-	  badge.classList.add('warning');
-	  badge.setAttribute('title', `No QSOs with ${park_num}`);
-	  badge.innerHTML = `0`; // atno
-          objs.badges.append(badge);
         }
+        // Do not paint a "0" / ATNO badge. pota.app (21 Dec 2026) already
+        // shows NEED, ATNO, N1CC, repeat-hunt, and Op 2 Op chips here.
       }
     } // OPTIONS.enableNeededParks
 

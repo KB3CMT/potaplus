@@ -15,6 +15,8 @@ const ctx = {
     querySelectorAll() { return []; },
     getElementById() { return null; },
     addEventListener() {},
+    documentElement: { classList: { contains() { return false; } } },
+    body: { classList: { contains() { return false; } } },
   },
   window: {
     addEventListener() {},
@@ -43,7 +45,7 @@ eq('isPotaHost rejects next.pota.app', ctx.isPotaHost(), false);
 ctx.location.hostname = 'dev.pota.app';
 eq('isPotaHost dev.pota.app', ctx.isPotaHost(), true);
 ctx.location.hostname = 'www.pota.app';
-eq('isPotaHost www.pota.app', ctx.isPotaHost(), true);
+eq('isPotaHost rejects www.pota.app', ctx.isPotaHost(), false);
 ctx.location.hostname = 'pota.app';
 eq('nfer ignores location codes', ctx.nferParkRefs('K-1001', 'US-CO,US-UT', ''), []);
 eq(
@@ -132,6 +134,75 @@ eq('normalize name (code)', ctx.normalizeLocationCode('Virginia (US-VA)'), 'US-V
 eq('normalize plus-n', ctx.normalizeLocationCode('GB-HAM, + 1'), 'GB-HAM');
 eq('normalize comma list', ctx.normalizeLocationCode('GB-HAM,GB-POR'), 'GB-HAM');
 eq('normalize empty', ctx.normalizeLocationCode(''), '');
+eq('theme class light default', ctx.potaThemeClass(), 'v-theme--light');
+eq('proxy success 0 is failure', ctx.proxyJsonIndicatesFailure({ success: 0 }), true);
+eq('proxy success false is failure', ctx.proxyJsonIndicatesFailure({ success: false }), true);
+eq('proxy success 1 is ok', ctx.proxyJsonIndicatesFailure({ success: 1 }), false);
+eq('proxy empty body is ok', ctx.proxyJsonIndicatesFailure(null), false);
+
+const feed = {
+  K2DW: {
+    'K-1001': {
+      locationDesc: 'US-VA',
+      comments: [
+        { frequency: '14074.0', locationDesc: 'US-VA' },
+        { frequency: '7200', locationDesc: 'US-MD' },
+      ],
+    },
+  },
+};
+eq('feed location by ref', ctx.locationDescFromSpotsFeed(feed, 'k2dw', 'K-1001', ''), 'US-VA');
+eq('feed location prefers freq', ctx.locationDescFromSpotsFeed(feed, 'K2DW', 'K-1001', '7200.0'), 'US-MD');
+eq('feed location missing', ctx.locationDescFromSpotsFeed(feed, 'K2DW', 'K-9999', '14074'), '');
+eq(
+  'feed location from locMap',
+  ctx.locationDescFromSpotsFeed({}, 'N0CALL', 'K-2', '14074', { 'N0CALL|K-2|14074': 'Virginia (US-VA)' }),
+  'US-VA'
+);
+eq('multi comma', ctx.locationDescLooksMulti('GB-HAM,GB-POR'), true);
+eq('multi plus-n', ctx.locationDescLooksMulti('GB-HAM, + 1'), true);
+eq('single loc not multi', ctx.locationDescLooksMulti('US-VA'), false);
+eq(
+  'spot post omits single-location',
+  ctx.spotLocationDescForPost({ locationDesc: 'US-VA' }, { locationDesc: 'US-VA' }),
+  ''
+);
+eq(
+  'spot post copies active multi from feed',
+  ctx.spotLocationDescForPost({ locationDesc: 'GB-HAM' }, { locationDesc: 'GB-HAM,GB-POR' }),
+  'GB-HAM'
+);
+eq(
+  'spot post omits multi with no live loc',
+  ctx.spotLocationDescForPost({}, { locationDesc: 'GB-HAM,GB-POR' }),
+  ''
+);
+eq('table row', ctx.isTableSpotRow({ tagName: 'TR', cells: [] }), true);
+eq('popup not table row', ctx.isTableSpotRow({ tagName: 'DIV' }), false);
+
+const popup = {
+  nodeType: 1,
+  tagName: 'DIV',
+  className: 'spot-popup__spot',
+  matches(sel) { return sel === '.spot-popup__spot'; },
+  closest() { return null; },
+  querySelector(sel) { return sel.indexOf('ext-slot') !== -1 ? { id: 'freq' } : null; },
+  getAttribute() { return ''; },
+};
+eq('popup host is itself', ctx.extSpotInjectionHost(popup), popup);
+const dialogSlot = {
+  nodeType: 1,
+  tagName: 'SPAN',
+  matches() { return false; },
+  getAttribute(n) { return n === 'ext-slot' ? 'freq' : ''; },
+  closest(sel) {
+    if (sel === '.spot-popup__spot' || sel.indexOf('ext-spot') !== -1 || sel.indexOf('data-spot-activator') !== -1) return null;
+    if (sel === '.v-card') return { id: 'detail-card' };
+    return null;
+  },
+};
+eq('dialog slot climbs to card', ctx.extSpotInjectionHost(dialogSlot) && ctx.extSpotInjectionHost(dialogSlot).id, 'detail-card');
+eq('own log dialog skipped', ctx.isPotaPlusOwnHost({ closest(sel) { return sel.indexOf('potaplus_log_dialog') !== -1 ? this : null; } }), true);
 eq(
   'extra parks from otherReferences',
   ctx.spotExtraParkRefs({ reference: 'US-7879', otherReferences: 'US-4646,US-4559' }, 'US-7879'),

@@ -30,7 +30,7 @@
     cursor: pointer;
 }
 
-.hidden {
+.potaplus-hidden {
 	display: none;
 }
 
@@ -98,10 +98,43 @@ span.v-badge__badge.error {
 	font-size: 11px;
 }
 
-input#btn_qsy,
+input.potaplus-qsy,
 [data-marker="LOG_BTN"] input,
 [data-marker="TOGGLE_BTN"] input {
 	cursor: pointer;
+}
+
+/* Injected QSY / QSL / SCAN / ROTATE follow pota.app's live Vuetify 3 theme
+   via --v-theme-* (same as the QSL dialog). Do not use Vuetify 2 theme--*
+   or v-btn--is-elevated classes; those do not switch with the site theme. */
+.potaplus-btn {
+	background: rgb(var(--v-theme-surface, 244, 246, 248)) !important;
+	color: rgb(var(--v-theme-on-surface, 17, 17, 17)) !important;
+	-webkit-text-fill-color: currentColor;
+	border: 1px solid rgba(var(--v-theme-on-surface, 17, 17, 17), 0.38);
+	border-radius: 4px;
+	font-weight: 600;
+}
+input.potaplus-qsy[type="button"] {
+	background: rgb(var(--v-theme-primary, 25, 118, 210)) !important;
+	color: rgb(var(--v-theme-on-primary, 255, 255, 255)) !important;
+	-webkit-text-fill-color: currentColor;
+	border-color: transparent;
+}
+input.potaplus-qsl[type="button"] {
+	background: rgb(var(--v-theme-warning, 239, 108, 0)) !important;
+	color: rgb(var(--v-theme-on-warning, 255, 255, 255)) !important;
+	-webkit-text-fill-color: currentColor;
+	border-color: transparent;
+}
+#scan_container.potaplus-btn,
+#rotate_container.potaplus-btn {
+	background: rgba(var(--v-theme-on-surface, 0, 0, 0), 0.12) !important;
+	color: rgb(var(--v-theme-on-surface, 17, 17, 17)) !important;
+}
+#scan_container.error {
+	background: rgb(var(--v-theme-error, 176, 0, 32)) !important;
+	color: rgb(var(--v-theme-on-error, 255, 255, 255)) !important;
 }
 
 /* POTAPlus log dialog and other POTAPlus panels follow pota.app's Vuetify theme.

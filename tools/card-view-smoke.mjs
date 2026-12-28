@@ -134,7 +134,7 @@ const info = await p.evaluate(() => {
   return {
     cards: q('.spot-card'),
     hosts: q('[data-spot-activator]'),
-    qsy: q('.spot-card input.potaplus-qsy, [data-spot-activator] input.potaplus-qsy, input#btn_qsy'),
+    qsy: q('.spot-card input.potaplus-qsy, [data-spot-activator] input.potaplus-qsy'),
     qsl: q('.spot-card [data-marker=QSL_BTN], [data-spot-activator] [data-marker=QSL_BTN]'),
     qrz: q('.spot-card [data-marker=QRZ_LINK], [data-spot-activator] [data-marker=QRZ_LINK]'),
     hide: q('button[aria-label*="Hide this spot" i]'),

@@ -131,7 +131,7 @@ async function dumpPage(url, label, extra) {
       clock: document.getElementById('utc_clock')?.innerText || null,
       ppEls: q('[id^=potaplus],[class*=potaplus]'),
       qsl: q('[data-marker=QSL_BTN]'),
-      qsy: q('input#btn_qsy, input.potaplus-qsy'),
+      qsy: q('input.potaplus-qsy'),
       qrz: q('[data-marker=QRZ_LINK]'),
       rbn: q('[data-marker=RBN_LINK],[data-marker=PSKR_LINK]'),
       needBadges: q('[data-marker=PARKS_HUNTED],[data-marker=N1CC_HUNTED]'),

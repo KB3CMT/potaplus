@@ -2,6 +2,45 @@
 
 ## Unreleased
 
+pota.app Dec 21–23 leftovers and gaps (no version bump, no new release zip).
+
+**Activations overlap**
+pota.app now paints NEED / ATNO / N1CC / repeat-hunt / Op 2 Op chips on
+Activations. POTAPlus no longer adds a duplicate "0" needed-park badge there.
+The distinct park QSO-count badge (and WAS / Locations) stay. Options copy
+matches that.
+
+**Vuetify 3 theme**
+Injected QSY / QSL / SCAN / ROTATE buttons use `--v-theme-*` (same as the QSL
+dialog) instead of Vuetify 2 `theme--light` / `v-btn--is-elevated` /
+`v-size--default`, so they follow live light/dark switching.
+
+**Current pota.app gaps**
+- Phone List can hide Location: region filter, Needed-only, and WAS/Locations
+  fall back to `locationDesc` from the cached spots feed (activator +
+  reference/frequency).
+- Map popups (`.spot-popup__spot`) and the phone-list detail dialog get QSY/QSL
+  on the same `ext-slot` anchors, without duplicate ids.
+- Spot+Log still omits `locationDesc` for single-location parks. For
+  multi-location parks it copies the live spot's active `locationDesc` when
+  present and does not invent one.
+- Spot bio uses `/v1/spots?activator=&reference=` first (what pota.app uses),
+  with `/spot/comments/...` as fallback.
+
+**Extension leftovers**
+Duplicate `id="btn_qsy"` / `id="time_label"` are classes / `data-*` now. The
+700 ms route poll and `potaplus-auth` listener no longer stack on re-entry.
+QSY/log `_fetch` treats proxy JSON `success === 0` / `false` as failure.
+Removed unused greyline option hook, dead Op-to-Op bio badge, `get_name` /
+`change_name` ("Jack"), and the `www.pota.app` host check. `.hidden` is
+`.potaplus-hidden`.
+
+**ham-apps-proxy source (still `$VER` 1.09.01, no packed exe)**
+Empty handler `return` is HTTP 200 / `success: 0` instead of 500. Empty WD4DAN
+`/aclog` queries no longer report success after looping nothing. Logger32's
+default TCP 52001 (same as DXKeeper) is documented; `__port` / Options Port
+still override it.
+
 ## v1.11.4 — 2026-12-28
 
 **Dropped next.pota.app**
