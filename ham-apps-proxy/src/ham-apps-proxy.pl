@@ -3,7 +3,7 @@ use strict;
 use warnings;
 $|=1;
 
-my $VER = '1.09.00';
+my $VER = '1.09.01';
 
 =pod
 HAM-APPS-PROXY  --  a HTTP => TCP/UDP/other proxy for Ham Radio applications.

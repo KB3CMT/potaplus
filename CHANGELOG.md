@@ -2,16 +2,26 @@
 
 ## Unreleased
 
+## v1.11.4 — 2026-12-28
+
 **Dropped next.pota.app**
 pota.app has fully cut over. Host permissions and web-accessible resource
-matches no longer include `https://next.pota.app/*`. The page-bridge Vue 2
-session harvest and unused `tableView` / `bandFilter` cookie shims are gone.
+matches no longer include `https://next.pota.app/*`.
 
-**ham-apps-proxy**
-Unknown paths now use the same NPH CORS headers as other responses (HTTP/1.1
-404) instead of a raw HTTP/1.0 404 that could reset keep-alive clients. The
-`pp` module list in the script POD now includes `-M Encode`, matching the
-README pack command.
+**Old-site dead-code cleanup**
+The page-bridge Vue 2 session harvest (`fromVue2` / `__vue__` / `$store`) is
+gone; auth still comes from Pinia, Amplify, and cookies/storage. Unused
+`tableView` / `bandFilter` cookie shims from the next.pota.app rename, unused
+Vuetify 2 `THEMECLASS` on the activations page, and a dead activations
+column-parser branch are removed.
+
+**ham-apps-proxy 1.09.01**
+Source is `src/ham-apps-proxy.pl` (`$VER` 1.09.01). Unknown paths use the same
+NPH CORS headers as other responses (HTTP/1.1 404) instead of a raw HTTP/1.0
+404 that could reset keep-alive clients. The POD `pp` module list includes
+`-M Encode`, matching the README pack command. No packed 1.09.01 exe in this
+tree — pack on Windows (see ham-apps-proxy/README.md). 1.08.03 zip remains the
+last shipped exe.
 
 ## v1.11.3 — 2026-12-16
 

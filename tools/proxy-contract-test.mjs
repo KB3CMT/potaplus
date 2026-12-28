@@ -132,14 +132,14 @@ try {
   eq('version status', ver.status, 200);
   const verJson = JSON.parse(ver.body);
   eq('version success', verJson.success, 1);
-  eq('version data string', verJson.data, '{"version":"1.09.00"}');
+  eq('version data string', verJson.data, '{"version":"1.09.01"}');
   ok('version cors', ver.headers['access-control-allow-origin'] === '*', ver.headers['access-control-allow-origin']);
 
   const caps = await get('/capabilities', proxyPort);
   eq('capabilities status', caps.status, 200);
   const capsJson = JSON.parse(caps.body);
   eq('capabilities success', capsJson.success, 1);
-  eq('capabilities version', capsJson.data.version, '1.09.00');
+  eq('capabilities version', capsJson.data.version, '1.09.01');
   eq('capabilities udp_skip_read', capsJson.data.udp_skip_read, 1);
   ok('capabilities backends', Array.isArray(capsJson.data.backends) && capsJson.data.backends.length >= 8);
 
