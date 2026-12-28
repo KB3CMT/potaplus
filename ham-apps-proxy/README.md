@@ -1,4 +1,4 @@
-# ham-apps-proxy 1.09.00
+# ham-apps-proxy 1.09.01
 
 A local HTTP proxy that sits on **port 8073** and bridges [POTA Plus](https://getontheair.app/guide/software/potaplus/) to Windows ham apps:
 
@@ -8,9 +8,9 @@ A local HTTP proxy that sits on **port 8073** and bridges [POTA Plus](https://ge
 
 **Original author:** David Westbrook, K2DW  
 **Source / docs:** https://dwestbrook.net/projects/potaplus  
-**Version:** 1.09.00 (K2DW 1.08.01 + socket closes + dual ACLog + 1.09.00 internals)
+**Version:** 1.09.01 (K2DW 1.08.01 + socket closes + dual ACLog + 1.09.00 internals + 1.09.01 404/Encode)
 
-Windows is the supported runtime (OmniRig uses `Win32::OLE`). The script will start without Win32::OLE so it can be syntax-checked and smoke-tested on other OS. Release zips through 1.08.03 include a PAR-packed `ham-apps-proxy.exe`. **1.09.00 is source only in this tree** — pack the exe on Windows (below) before shipping.
+Windows is the supported runtime (OmniRig uses `Win32::OLE`). The script will start without Win32::OLE so it can be syntax-checked and smoke-tested on other OS. Release zips through 1.08.03 include a PAR-packed `ham-apps-proxy.exe`. **1.09.01 is source only in this tree** — pack the exe on Windows (below) before shipping.
 
 Default bind is **127.0.0.1**. Use `--listen 0.0.0.0` if the proxy must accept clients on the LAN. `Access-Control-Allow-Origin: *` is unchanged so a LAN-hosted proxy still works with the extension.
 
@@ -18,11 +18,11 @@ The process stays in the **foreground** (`run()`, Ctrl+C to stop). 1.08.x called
 
 ## Wire contract
 
-URL paths and query params are the same as 1.08.03, so POTA Plus 1.11.x works against this proxy and a 1.09.00-aware extension still works against 1.08.03 (and 1.08.01 for the official ACLog / DXLab / Log4OM / Logger32 / OmniRig / PstRotator paths).
+URL paths and query params are the same as 1.08.03, so POTA Plus 1.11.x works against this proxy and a 1.09.01-aware extension still works against 1.08.03 (and 1.08.01 for the official ACLog / DXLab / Log4OM / Logger32 / OmniRig / PstRotator paths).
 
 | Path | Notes |
 | --- | --- |
-| `GET /version` | `data` is still the JSON *string* `{"version":"1.09.00"}` |
+| `GET /version` | `data` is still the JSON *string* `{"version":"1.09.01"}` |
 | `GET /capabilities` | **1.09.00+.** Object in `data` (`udp_skip_read`, backend table). Older proxies 404 this; the extension treats that as legacy. |
 | `GET /aclog/<CMD>?...` | Official K2DW markup |
 | `GET /aclog/?NN:<CMD>...` | WD4DAN raw keys |
@@ -37,6 +37,11 @@ URL paths and query params are the same as 1.08.03, so POTA Plus 1.11.x works ag
 Shared overrides: `__host`, `__port` (and `__proto` on `/ping`).
 
 To add a logger or rig: add a row to `%BACKENDS` and a `resp_*` in `src/ham-apps-proxy.pl`, a builder in POTA Plus `include/potaplus-proxy.js`, and an `<option>` in `options.html`.
+
+## 1.09.01 vs 1.09.00
+
+- Unknown paths use the same NPH CORS headers as other responses (`HTTP/1.1 404`) instead of a raw `HTTP/1.0 404` that could reset keep-alive clients
+- POD `pp` module list includes `-M Encode`, matching the pack command below
 
 ## 1.09.00 vs 1.08.03
 
@@ -57,7 +62,7 @@ No new CPAN modules. Extra pack flags vs 1.08.03: `-M Encode -M Getopt::Long` (b
 
 | Path | sha256 | Size |
 | --- | --- | --- |
-| `src/ham-apps-proxy.pl` (1.09.00 source) | `8895d5c3611740848193ccd81f9c8aa151bc6753aeb670f0f033f2884c33fbe5` | 20697 |
+| `src/ham-apps-proxy.pl` (1.09.01 source) | `48f233440b71679701f986c4c1dd42f451c558d5ab2ab58fcf7e08471689a6d4` | 20697 |
 | `releases/ham-apps-proxy-1.08.03.zip` (last packed rebuild) | `b6ac5dea1f3473a3088823f68458c181738100230a26e7d839d552dd6c43ce92` | 4693171 |
 | `ham-apps-proxy.exe` inside that zip | `96e4dc77a9900de40bf4b0b31d205583a94c4ef32a105887e3847908552469f0` | 10268177 |
 | `releases/ham-apps-proxy-1.08.02.zip` (previous packed rebuild) | `27590aae29b1a9a6a5e2f12b3c7f72eb8d6f822605ca7e1a3bd2077b27ffca17` | 4693068 |
@@ -65,13 +70,13 @@ No new CPAN modules. Extra pack flags vs 1.08.03: `-M Encode -M Getopt::Long` (b
 | `releases/ham-apps-proxy-1.08.01.zip` (official K2DW zip) | `68ff1284e979d4d5aae5ce37355638fdddb56e1c6434be37a11b0220778ec809` | 4122807 |
 | `ham-apps-proxy.exe` inside the official zip | `7e2f24992bdeb7b4b6e1bafc54a2ea2051bb5da7d666420b2a9ec9025cc10202` | 8568137 |
 
-The `.pl` inside the 1.08.03 zip is the 1.08.03 script, not 1.09.00. The `.pl` inside the official 1.08.01 zip is the unmodified K2DW script (`d74a92107ba53923ea41601b0522fce073673b31f7a6a3d5fa6146f38489447d`).
+The `.pl` inside the 1.08.03 zip is the 1.08.03 script, not 1.09.01. The `.pl` inside the official 1.08.01 zip is the unmodified K2DW script (`d74a92107ba53923ea41601b0522fce073673b31f7a6a3d5fa6146f38489447d`).
 
-`/version` on this source returns 1.09.00. The last packed exe still returns 1.08.03 until it is rebuilt.
+`/version` on this source returns 1.09.01. The last packed exe still returns 1.08.03 until it is rebuilt.
 
 ## Dual `/aclog`
 
-POTA Plus Options can pick **official K2DW** or **ham-apps-proxy-wd4dan**. Primary 1.09.00 (like 1.08.03) accepts both URL styles on one script/exe:
+POTA Plus Options can pick **official K2DW** or **ham-apps-proxy-wd4dan**. Primary 1.09.01 (like 1.08.03) accepts both URL styles on one script/exe:
 
 1. **Official K2DW** — path commands such as `/aclog/updateandlog`, `/aclog/changemode`, `/aclog/changefreq`, `/aclog/sendrigcommand`, `/aclog/ADDADIFRECORD`. Markup / `writeINET` (TCP read + close).
 2. **WD4DAN** — query keys are raw `<CMD>...</CMD>` strings, often with `NN:` sort prefixes, e.g. `/aclog/?01:<CMD><ACTION><VALUE>CLEAR</VALUE></CMD>&02:<CMD>...`. Sorted keys, strip leading `NN:`, skip `keywords`, 50 ms pause between commands, send each key as the raw message via `writeINET` with `skip_read`. Stops on the first command that cannot be delivered; returns success after all commands.
@@ -80,7 +85,7 @@ If the last path segment is a K2DW-style command (UPDATEANDLOG, CHANGEFREQ, CHAN
 
 ## Rebuild the exe (Windows)
 
-There is **no** 1.09.00 zip/exe in `releases/` yet. Pack on the Windows machine that owns Strawberry Perl 5.42 + PAR::Packer (KB3CMT-11 for 1.08.03). No new CPAN deps versus 1.08.03.
+There is **no** 1.09.01 zip/exe in `releases/` yet. Pack on the Windows machine that owns Strawberry Perl 5.42 + PAR::Packer (KB3CMT-11 for 1.08.03). No new CPAN deps versus 1.08.03.
 
 ```
 cpanm PAR::Packer
@@ -94,7 +99,7 @@ On Windows with Strawberry Perl, run `pp` from Strawberry's own bin
 (`C:\Strawberry\perl\bin\pp ...`) if another perl (for example Git Bash's)
 is first on PATH.
 
-Confirm `/version` returns 1.09.00. Run `ham-apps-proxy.exe` (or `perl src/ham-apps-proxy.pl`) and point POTA Plus Options at `http://127.0.0.1:8073`.
+Confirm `/version` returns 1.09.01. Run `ham-apps-proxy.exe` (or `perl src/ham-apps-proxy.pl`) and point POTA Plus Options at `http://127.0.0.1:8073`.
 
 ```
 ham-apps-proxy.pl [--listen HOST] [PORT]
@@ -104,7 +109,7 @@ ham-apps-proxy.exe --listen 0.0.0.0 8073
 ## Historical WD4DAN build: `src/ham-apps-proxy-wd4dan.pl`
 
 A copy of the 1.08.01 script with a different `/aclog` handler, by Dan, WD4DAN.
-Kept as historical/reference and **not modified** in 1.09.00. Primary 1.08.03 / 1.09.00 already include that ACLog path, so the separate wd4dan zip is optional/legacy.
+Kept as historical/reference and **not modified** in 1.09.01. Primary 1.08.03 / 1.09.01 already include that ACLog path, so the separate wd4dan zip is optional/legacy.
 
 The official 1.08.01 zip above is still K2DW's, unchanged.
 
@@ -128,7 +133,7 @@ and/or Logging) is set to **ham-apps-proxy-wd4dan (modified)**. With it:
 
 With **official K2DW ham-apps-proxy**, POTA Plus uses the official endpoints
 (`/aclog/updateandlog`, `/aclog/changemode`, `/aclog/changefreq`,
-`/aclog/sendrigcommand`). Both styles work against primary 1.08.03 and 1.09.00.
+`/aclog/sendrigcommand`). Both styles work against primary 1.08.03 and 1.09.01.
 
 ### Files
 

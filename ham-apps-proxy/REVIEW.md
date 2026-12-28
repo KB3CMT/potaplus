@@ -8,11 +8,11 @@ for OmniRig, TCP/UDP bridges for the other apps).
 and `$VER` bumped so `/version` returns 1.08.02. 1.08.03 keeps those closes,
 adds dual `/aclog` (official K2DW path commands plus WD4DAN raw-CMD keys) and
 an optional `writeINET` `skip_read` used only by the WD4DAN ACLog loop.
-1.09.00 is source-only in this tree (no packed exe yet): same URL paths as
-1.08.03, plus the structural fixes below. The official K2DW 1.08.01 zip, the
-1.08.02 packed rebuild, the 1.08.03 packed rebuild, and the standalone wd4dan
-zip are still stored. Findings B1–B12 and P1–P6 originally described 1.08.01;
-the table marks what 1.09.00 changed.
+1.09.01 is source-only in this tree (no packed exe yet): same URL paths as
+1.08.03, plus the structural fixes below and the 1.09.01 404/Encode notes.
+The official K2DW 1.08.01 zip, the 1.08.02 packed rebuild, the 1.08.03 packed
+rebuild, and the standalone wd4dan zip are still stored. Findings B1–B12 and
+P1–P6 originally described 1.08.01; the table marks what 1.09.00 changed.
 
 POTA Plus mostly issues `fetch` to `http://localhost:8073/...` (host permissions
 cover localhost). Logging ping uses `response.ok` (HTTP status). QSY/log bodies
@@ -31,7 +31,7 @@ external API.
 | B6 | ADIF `length` in characters | UTF-8 encode then byte length. |
 | B7 | markup field values unescaped | Field values XML-escaped. CMD wrappers stay raw. |
 | B11 | `/version` `data` is a JSON string | Unchanged (wire compat). `/capabilities` carries a real object. |
-| B12 | 404 had no CORS | CORS on 404 and OPTIONS. 1.09.00 later used the same NPH header helper as other paths so 404 is HTTP/1.1 (raw HTTP/1.0 404 could reset keep-alive clients). |
+| B12 | 404 had no CORS | CORS on 404 and OPTIONS. **1.09.01** uses the same NPH header helper as other paths so 404 is HTTP/1.1 (raw HTTP/1.0 404 could reset keep-alive clients). |
 | P4 | new OmniRig COM object every QSY | Cached, dropped on error. |
 | C1 / C2 | ping / writeINET `close` | Kept. TCP ping is now connect (still closes). |
 
@@ -56,8 +56,8 @@ Left as-is (low value or needs a ham-app on the box):
 ## Windows follow-up
 
 1. Run `perl src/ham-apps-proxy.pl` and the packed `ham-apps-proxy.exe`. Confirm 8073 stays up after the banner (B1 / `run()`).
-2. Pack 1.09.00 on Strawberry Perl 5.42 + PAR::Packer (`pp` line in README.md). Confirm `/version` is 1.09.00.
+2. Pack 1.09.01 on Strawberry Perl 5.42 + PAR::Packer (`pp` line in README.md). Confirm `/version` is 1.09.01.
 3. With DXKeeper/Logger32/Log4OM **stopped**, `GET /dxlab/dxkeeper/ping` (and Log4OM/Logger32 ping). Confirm the target port is free afterward (`netstat`).
 4. Log4OM log and PstRotator QRA: wall time of the HTTP request (expect well under 1s; P1).
 5. OmniRig: QSY with OmniRig already running, then with it closed. It must not exit after QSY (B4).
-6. 1.08.03 remains the last packed zip until 1.09.00 is rebuilt (`releases/ham-apps-proxy-1.08.03.zip`).
+6. 1.08.03 remains the last packed zip until 1.09.01 is rebuilt (`releases/ham-apps-proxy-1.08.03.zip`).
