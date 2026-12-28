@@ -177,11 +177,100 @@ async function processN1CC( logType, N1CC_DATA ){
 	return list;
 }
 
+function setBoxText(id, text){
+	var el = document.getElementById(id);
+	if( el ){ el.textContent = text || ''; }
+}
+
+function loadLocalMetrics(){
+	chrome.runtime.sendMessage({ message: 'get__SESSION_TRACKER' }, function(response){
+		var state = (response && response.message === 'success') ? (response.payload || emptySessionState()) : emptySessionState();
+		var metrics = computeSessionMetrics(state, Date.now());
+		var lines = [
+			formatSessionBar(metrics),
+			'Elapsed ' + Math.round((metrics.elapsedMs || 0) / 60000) + ' min',
+			metrics.avgGapMs != null ? ('Avg gap ' + Math.round(metrics.avgGapMs / 1000) + 's') : 'Avg gap —',
+			'Needed-spot hit rate ' + Math.round((metrics.neededHitRate || 0) * 100) + '%',
+			'New-region hit rate ' + Math.round((metrics.newRegionHitRate || 0) * 100) + '%',
+			'QSY ' + metrics.qsy + ' / QSL ' + metrics.qsos
+		];
+		setBoxText('session_metrics', lines.join('\n'));
+		setBoxText('session_status', metrics.qsos || metrics.qsy ? '' : 'No QSY/QSL clicks this session. Enable the session bar in Options if you want a compact strip on Spots.');
+	});
+	chrome.runtime.sendMessage({ message: 'get__BAND_TIMELINE' }, function(response){
+		var buf = (response && response.message === 'success') ? (response.payload || emptyBandTimeline()) : emptyBandTimeline();
+		var rows = summarizeBandTimeline(buf);
+		if( ! rows.length ){
+			setBoxText('band_timeline', 'No samples yet. Open the Spots page; band counts are sampled on each refresh.');
+			return;
+		}
+		setBoxText('band_timeline', rows.map(function(r){
+			return r.band + '\t' + r.trend + '\t' + r.last + ' spots';
+		}).join('\n'));
+	});
+}
+
+function displayProgressMap(id, map){
+	var el = document.getElementById(id);
+	if( ! el ){ return; }
+	var lines = expandedAwardsTooltip(map);
+	el.textContent = lines || 'No progress data. Sign in on pota.app, open Spots once, then reopen this popup.';
+}
+
+function displayStreaksFirsts(streaks, firsts){
+	var el = document.getElementById('streaks_firsts');
+	if( ! el ){ return; }
+	var lines = [];
+	function streakLine(role, s){
+		if( ! s ){ return; }
+		var keep = streakKeepAliveStatus(s, Date.now());
+		lines.push(role + ' streak ' + (s.current == null ? '—' : s.current) + ' (best ' + (s.best == null ? '—' : s.best) + ')  ' + keep.label);
+	}
+	streakLine('Activator', streaks && streaks.activator);
+	streakLine('Hunter', streaks && streaks.hunter);
+	if( firsts ){
+		if( firsts.firstActivator != null ){ lines.push('First to Activate ' + firsts.firstActivator); }
+		if( firsts.firstHunter != null ){ lines.push('First to Hunt ' + firsts.firstHunter); }
+	}
+	el.textContent = lines.length ? lines.join('\n') : 'Streaks unavailable (need a POTA user id from the signed-in session). Firsts load from /user/stats/firsts when signed in.';
+}
+
+function displayBandMode(id, hunterRows, actRows){
+	var el = document.getElementById(id);
+	if( ! el ){ return; }
+	function block(title, rows){
+		var weak = weakBandsFromStats(rows);
+		var lines = [title];
+		(rows || []).slice().sort(function(a,b){
+			return (typeof compareBands === 'function' ? compareBands(a.band, b.band) : String(a.band).localeCompare(b.band));
+		}).forEach(function(r){
+			lines.push('  ' + r.band + (r.mode ? ' ' + r.mode : '') + '\t' + r.count);
+		});
+		if( weak.length ){
+			lines.push('  unworked: ' + weak.join(', '));
+		}
+		return lines.join('\n');
+	}
+	el.textContent = [block('Hunter', hunterRows), block('Activator', actRows)].join('\n\n');
+}
+
+function displayRecentAwards(rows){
+	var el = document.getElementById('recent_awards');
+	if( ! el ){ return; }
+	if( ! rows || ! rows.length ){
+		el.textContent = 'No recent awards.';
+		return;
+	}
+	el.textContent = rows.map(function(row){
+		return typeof formatEarnedAwardLine === 'function' ? formatEarnedAwardLine(row) : JSON.stringify(row);
+	}).filter(Boolean).join('\n');
+}
+
 function popupAuthNeeded(which){
-	['n1cc_activator','n1cc_hunter','my_activations'].forEach(function(id){
+	['n1cc_activator','n1cc_hunter','my_activations','award_progress','streaks_firsts','band_mode_stats','recent_awards'].forEach(function(id){
 		var el = document.getElementById(id);
-		if( el && /Loading/i.test(el.innerHTML) ){
-			el.innerHTML = which || 'Sign in on pota.app, open the spots page once, then reopen this popup.';
+		if( el && /Loading/i.test(el.innerHTML || el.textContent || '') ){
+			el.textContent = which || 'Sign in on pota.app, open the spots page once, then reopen this popup.';
 		}
 	});
 }
@@ -293,6 +382,129 @@ function init(){
   //////////////////////
 }
 
+function loadSignedInPopupExtras(){
+  if( ! TOKEN || ! POTA_API_OPTS ){
+	return;
+  }
+  function cacheGet(key, cb){
+	chrome.runtime.sendMessage({ message: 'get__' + key }, function(response){
+		cb(response && response.message === 'success' ? response.payload : null);
+	});
+  }
+  function cacheSet(key, data){
+	chrome.runtime.sendMessage({ message: 'set__' + key, payload: hunterCachePayload(MYCALL, data) }, function(){});
+  }
+  function fetchJson(path, onOk, onDone){
+	fetch(POTA_API + path, POTA_API_OPTS)
+	  .then(function(r){ return r.json(); })
+	  .then(function(data){
+		if( isPotaAuthError(data) ){
+			if( onDone ){ onDone(null); }
+			return;
+		}
+		onOk(data);
+		if( onDone ){ onDone(data); }
+	  })
+	  .catch(function(){ if( onDone ){ onDone(null); } });
+  }
+  cacheGet('MYAWARDS_EXPANDED_cache', function(cache){
+	if( hunterCacheFresh(cache, MYCALL, 20) && cache.data ){
+		displayProgressMap('award_progress', cache.data);
+		return;
+	}
+	var specs = [
+	  ['Early Shift', '/user/award/progress/hunter/earlyshift', ['contacts','current','count','qsos'], ['nextAwardLevel','nextLevel','next','target']],
+	  ['Activator P2P', '/user/award/progress/activator/p2p', ['contacts','current','count','qsos','parks'], ['nextAwardLevel','nextLevel','next','target']],
+	  ['DX Entities', '/user/award/progress/hunter/dxentity', ['current','count','entities','dxcc'], ['nextAwardLevel','nextLevel','next','target']],
+	  ['Activator Parks', '/user/award/progress/activator/parks', ['numParks','parks','current','count'], ['nextAwardLevel','nextLevel','next','target']],
+	  ['Hunter Parks', '/user/award/progress/hunter/parks', ['numParks','parks','current','hunted','count'], ['nextAwardLevel','nextLevel','next','target']],
+	  ['Late Shift', '/user/award/progress/hunter/lateshift', ['contacts','current','count','qsos'], ['nextAwardLevel','nextLevel','next','target']]
+	];
+	var out = {};
+	var pending = specs.length;
+	specs.forEach(function(spec){
+		fetchJson(spec[1], function(data){
+			var p = parseAwardProgress(data, spec[2], spec[3]);
+			if( p ){ out[spec[0]] = p; }
+		}, function(){
+			pending--;
+			if( pending <= 0 ){
+				cacheSet('MYAWARDS_EXPANDED_cache', out);
+				displayProgressMap('award_progress', out);
+			}
+		});
+	});
+  });
+  cacheGet('FIRSTS_cache', function(cache){
+	function paint(firsts){
+		cacheGet('STREAKS_cache', function(r2){
+			displayStreaksFirsts(r2 && r2.data, firsts);
+		});
+	}
+	if( hunterCacheFresh(cache, MYCALL, 20) && cache.data ){
+		paint(cache.data);
+		return;
+	}
+	fetchJson('/user/stats/firsts', function(data){
+		var firsts = parseFirstsPayload(data);
+		cacheSet('FIRSTS_cache', firsts);
+		paint(firsts);
+	});
+  });
+  cacheGet('BAND_STATS_cache', function(cache){
+	if( hunterCacheFresh(cache, MYCALL, 20) && cache.data ){
+		displayBandMode('band_mode_stats', cache.data.hunter || [], cache.data.activator || []);
+		return;
+	}
+	var out = { hunter: [], activator: [] };
+	var left = 2;
+	function done(){
+		left--;
+		if( left > 0 ){ return; }
+		cacheSet('BAND_STATS_cache', out);
+		displayBandMode('band_mode_stats', out.hunter, out.activator);
+	}
+	fetchJson('/user/stats/hunter/band', function(data){
+		out.hunter = parseBandModeStats(data);
+	}, done);
+	fetchJson('/user/stats/activator/band', function(data){
+		out.activator = parseBandModeStats(data);
+	}, done);
+  });
+  cacheGet('RECENT_AWARDS_cache', function(cache){
+	if( hunterCacheFresh(cache, MYCALL, 20) && Array.isArray(cache.data) ){
+		displayRecentAwards(cache.data);
+		return;
+	}
+	fetchJson('/user/award/recent', function(data){
+		var rows = parseRecentAwardsPayload(data);
+		cacheSet('RECENT_AWARDS_cache', rows);
+		displayRecentAwards(rows);
+	});
+  });
+  chrome.runtime.sendMessage({ message: 'get__MY_USER_ID' }, function(response){
+	var userId = response && response.message === 'success' ? response.payload : '';
+	if( ! userId ){
+		return;
+	}
+	cacheGet('STREAKS_cache', function(cache){
+		if( hunterCacheFresh(cache, MYCALL, 20) && cache.data ){
+			cacheGet('FIRSTS_cache', function(c2){
+				displayStreaksFirsts(cache.data, c2 && c2.data);
+			});
+			return;
+		}
+		fetchJson('/v1/streaks/' + encodeURIComponent(userId), function(data){
+			var streaks = parseStreaksPayload(data);
+			cacheSet('STREAKS_cache', streaks);
+			cacheGet('FIRSTS_cache', function(c2){
+				displayStreaksFirsts(streaks, c2 && c2.data);
+			});
+		});
+	});
+  });
+}
+
 
 ///////////////////////////////
 // main()
@@ -310,7 +522,18 @@ function tryInit(){
   }
   POTA_API_OPTS = getPotaApiOpts(TOKEN);
   init();
+  loadSignedInPopupExtras();
 }
+loadLocalMetrics();
+var sessionReset = document.getElementById('session_reset');
+if( sessionReset ){
+  sessionReset.addEventListener('click', function(){
+	chrome.runtime.sendMessage({ message: 'set__SESSION_TRACKER', payload: resetSessionState(Date.now()) }, function(){
+		loadLocalMetrics();
+	});
+  });
+}
+
 chrome.runtime.sendMessage({ message: "get__MYCALL" }, response => {
   gotCall = true;
   if (response && response.message === 'success') {

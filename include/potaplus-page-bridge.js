@@ -15,18 +15,19 @@
     return /^[A-Z0-9]{1,3}[0-9][A-Z0-9]{0,5}(\/[A-Z0-9]+)?$/i.test(c.trim());
   }
 
-  function publish(callsign, token) {
+  function publish(callsign, token, userId) {
     callsign = (callsign || '').toString().trim().toUpperCase();
     token = (token || '').toString().trim();
+    userId = userId == null ? '' : String(userId).trim();
     if (!callsign && !token) {
       return false;
     }
-    var payload = { callsign: callsign, token: token, t: Date.now() };
+    var payload = { callsign: callsign, token: token, userId: userId, t: Date.now() };
     try {
       sessionStorage.setItem('POTAPLUS_AUTH', JSON.stringify(payload));
     } catch (e) {}
     try {
-      window.postMessage({ source: 'potaplus', type: 'AUTH', callsign: callsign, token: token }, location.origin || '/');
+      window.postMessage({ source: 'potaplus', type: 'AUTH', callsign: callsign, token: token, userId: userId }, location.origin || '/');
     } catch (e) {}
     return true;
   }
@@ -93,7 +94,20 @@
         locationDesc: spot ? String(spot.locationDesc || '') : '',
         otherReferences: spot && spot.otherReferences ? String(spot.otherReferences) : null,
         otherReferenceList: asPlain(spot && spot.otherReferenceList),
-        otherParks: asPlain(spot && spot.otherParks)
+        otherParks: asPlain(spot && spot.otherParks),
+        source: spot ? String(spot.source || '') : '',
+        spotTime: spot ? String(spot.spotTime || '') : '',
+        hunterLastSpotTime: spot ? String(spot.hunterLastSpotTime || '') : '',
+        expire: spot && spot.expire != null ? spot.expire : null,
+        count: spot && spot.count != null ? spot.count : null,
+        grid4: spot ? String(spot.grid4 || '') : '',
+        grid6: spot ? String(spot.grid6 || '') : '',
+        latitude: spot && spot.latitude != null ? spot.latitude : null,
+        longitude: spot && spot.longitude != null ? spot.longitude : null,
+        hasQualifyingActivation: spot && spot.hasQualifyingActivation != null ? spot.hasQualifyingActivation : null,
+        band: spot ? String(spot.band || '') : '',
+        frequency: spot && spot.frequency != null ? String(spot.frequency) : '',
+        mode: spot ? String(spot.mode || '') : ''
       }, location.origin || '/');
     } catch (e) {
       window.postMessage({
@@ -164,9 +178,14 @@
     if (user.actingAs && user.actingAs.callsign) {
       callsign = user.actingAs.callsign;
     }
+    var userId = user.id || user.userId || user.user_id || '';
+    if (user.actingAs && (user.actingAs.id || user.actingAs.userId)) {
+      userId = user.actingAs.id || user.actingAs.userId;
+    }
     return {
       callsign: looksLikeCallsign(callsign) ? callsign : (callsign || ''),
-      token: user.token || ''
+      token: user.token || '',
+      userId: userId == null ? '' : String(userId)
     };
   }
 
@@ -221,6 +240,36 @@
         }
       });
       sessionStorage.setItem('POTAPLUS_SPOTS_LOC', JSON.stringify(map));
+      var snap = [];
+      (Array.isArray(spots) ? spots : []).forEach(function (s) {
+        if (!s) {
+          return;
+        }
+        var call = String(s.activator || '').toUpperCase();
+        var ref = String(s.reference || '').toUpperCase();
+        if (!call || !ref) {
+          return;
+        }
+        snap.push({
+          activator: call,
+          reference: ref,
+          frequency: s.frequency == null ? '' : String(s.frequency),
+          mode: s.mode || '',
+          band: s.band || '',
+          source: s.source || '',
+          spotTime: s.spotTime || '',
+          hunterLastSpotTime: s.hunterLastSpotTime || '',
+          expire: s.expire,
+          count: s.count,
+          grid4: s.grid4 || '',
+          grid6: s.grid6 || '',
+          latitude: s.latitude,
+          longitude: s.longitude,
+          locationDesc: s.locationDesc || '',
+          hasQualifyingActivation: s.hasQualifyingActivation
+        });
+      });
+      sessionStorage.setItem('POTAPLUS_SPOTS_SNAP', JSON.stringify(snap));
     } catch (e) {}
   }
 
@@ -229,10 +278,10 @@
     publishSpotsLoc();
     var found = fromPinia();
     if (found && found.token) {
-      return publish(found.callsign, found.token);
+      return publish(found.callsign, found.token, found.userId);
     }
     if (found && found.callsign) {
-      publish(found.callsign, found.token);
+      publish(found.callsign, found.token, found.userId);
     }
     return false;
   }

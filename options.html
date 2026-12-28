@@ -108,6 +108,27 @@
 		    <input id="enableBandEdgeWarnings" type="checkbox"> Out-of-band warning for US General class
 	    </div>
 
+		<h4>Stats &amp; Metrics</h4>
+		<div style="margin:8px 10px; font-size:smaller">Off by default except expanded award progress (tooltip/popup only). Nothing here stacks on pota.app's NEED/ATNO/N1CC chips.</div>
+	    <div class="optionSetting">
+		    <input id="enableSpotMixStrip" type="checkbox"> Live band / mode / source mix strip on Spots (collapsed until opened)
+	    </div>
+	    <div class="optionSetting">
+		    <input id="enableSpotFreshness" type="checkbox"> Spot freshness, expiry, unconfirmed-RBN and pileup hints
+	    </div>
+	    <div class="optionSetting">
+		    <input id="enableLiveDistance" type="checkbox"> Live distance &amp; bearing on spots (needs Home QTH grid)
+	    </div>
+	    <div class="optionSetting">
+		    <input id="enableNearAwardHints" type="checkbox"> Highlight spots close to the next award endorsement (signed-in, cached)
+	    </div>
+	    <div class="optionSetting">
+		    <input id="enableExpandedAwards" type="checkbox"> Extra award progress (Early Shift, Activator P2P, DX Entities, Activator Parks) in tooltip and popup
+	    </div>
+	    <div class="optionSetting">
+		    <input id="enableSessionBar" type="checkbox"> Compact session bar on Spots (QSOs/hour; Reset is in the toolbar popup)
+	    </div>
+
 	    <h4>Reference Links</h4>
 	    <div class="optionSetting">
 		<input id="enableIconQRZ" type="checkbox"> 
@@ -320,6 +341,7 @@ Other1=%PARKREF%
     </form>
 
     <script src="./include/potaplus-util.js"></script>
+    <script src="./include/potaplus-stats.js"></script>
     <script src="./include/potaplus-proxy.js"></script>
     <script src="./options_script.js"></script>
 

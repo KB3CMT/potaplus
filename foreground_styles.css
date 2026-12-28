@@ -370,3 +370,70 @@ input.potaplus-qsl[type="button"] {
 	font-family: inherit;
 	text-decoration: underline;
 }
+
+#potaplus_infostrip #potaplus_mixstrip,
+#potaplus_infostrip #session_bar_container {
+	border: none !important;
+	background: transparent;
+	padding: 0;
+	margin: 0;
+	max-width: none;
+	display: inline-flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 6px 10px;
+	font-size: 12px;
+	line-height: 1.3;
+}
+.potaplus-mixstrip-toggle,
+.potaplus-session-reset {
+	border: 1px solid rgba(var(--v-theme-on-surface, 0, 0, 0), 0.18);
+	background: rgb(var(--v-theme-surface, 255, 255, 255));
+	color: rgb(var(--v-theme-on-surface, 33, 33, 33));
+	border-radius: 12px;
+	padding: 1px 8px;
+	font-size: 11px;
+	line-height: 1.4;
+	cursor: pointer;
+	font-family: inherit;
+}
+.v-theme--dark .potaplus-mixstrip-toggle,
+.v-theme--dark .potaplus-session-reset {
+	border-color: rgba(255, 255, 255, 0.18);
+	background: rgba(255, 255, 255, 0.08);
+	color: inherit;
+}
+.potaplus-mixstrip-body {
+	display: none;
+	flex-wrap: wrap;
+	gap: 4px 10px;
+	opacity: 0.9;
+}
+.potaplus-mixstrip.is-open .potaplus-mixstrip-body {
+	display: inline-flex;
+}
+.potaplus-spot-expiring {
+	box-shadow: inset 3px 0 0 rgb(var(--v-theme-warning, 255, 152, 0));
+}
+.potaplus-spot-unconfirmed-rbn {
+	opacity: 0.82;
+}
+.potaplus-spot-pileup {
+	box-shadow: inset 3px 0 0 rgb(var(--v-theme-success, 76, 175, 80));
+}
+.potaplus-spot-hint {
+	font-size: 10px;
+	opacity: 0.75;
+	margin-left: 4px;
+	white-space: nowrap;
+	color: rgb(var(--v-theme-on-surface, 33, 33, 33));
+}
+.potaplus-near-award {
+	font-size: 10px;
+	padding: 0 5px;
+	border-radius: 8px;
+	border: 1px solid rgba(var(--v-theme-primary, 25, 118, 210), 0.45);
+	color: rgb(var(--v-theme-primary, 25, 118, 210));
+	margin-left: 4px;
+	vertical-align: middle;
+}

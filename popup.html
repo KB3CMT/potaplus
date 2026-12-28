@@ -16,6 +16,17 @@
 	    padding:10px;
 	    min-width: 600px;
         }
+	.metricsRow {
+		font-family: system-ui, sans-serif;
+		font-size: 13px;
+		white-space: normal;
+		line-height: 1.4;
+		margin: 4px 0 10px;
+	}
+	.metricsMuted {
+		font-size: smaller;
+		color: #444;
+	}
 	.dataContainer {
     		font-family:monospace;
 		white-space:pre;
@@ -66,7 +77,25 @@
       <br/>
     </div>
 
+    <h2>Session</h2>
+    <div id="session_status" class="metricsMuted"></div>
+    <div class="copyDiv"><button class="copyBtn" id="session_reset">Reset Session</button></div>
+    <div class="dataContainer" id="session_metrics">Loading...</div>
+
+    <h2>Band openings</h2>
+    <div class="metricsMuted">Last 24h of live Spots band counts (local, no extra API calls)</div>
+    <div class="dataContainer" id="band_timeline">Loading...</div>
+
     <h2>My Awards Progress - Details</h2>
+    <h4>Award progress</h4>
+    <div class="dataContainer" id="award_progress">Loading...</div>
+    <h4>Streaks &amp; Firsts</h4>
+    <div class="dataContainer" id="streaks_firsts">Loading...</div>
+    <h4>Hunter / Activator bands</h4>
+    <div class="dataContainer" id="band_mode_stats">Loading...</div>
+    <h4>Recent awards</h4>
+    <div class="dataContainer" id="recent_awards">Loading...</div>
+
 
     <h4>N1CC - Activator</h4>
     <div id="n1cc_activator__status" style="font-size:smaller;color:#333"></div>
@@ -109,6 +138,7 @@
     <br/>
     <br/>
     <script src="./include/potaplus-util.js"></script>
+    <script src="./include/potaplus-stats.js"></script>
     <script src="./popup_script.js"></script>
 </body>
 

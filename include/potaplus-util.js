@@ -275,7 +275,14 @@ function getPOTASettings(){
   }
   potaSettings.callsign = looksLikeCallsign(callsign) ? callsign.toUpperCase() : (callsign || '');
   potaSettings.tokenKey = tokenKey;
-  return { "apiToken": TOKEN, "potaSettings": potaSettings };
+  var userId = '';
+  if( typeof userIdFromJwt === 'function' ){
+    userId = userIdFromJwt(TOKEN);
+  }
+  if( ! userId && bridge && bridge.userId ){
+    userId = String(bridge.userId).trim();
+  }
+  return { "apiToken": TOKEN, "potaSettings": potaSettings, "userId": userId };
 }
 
 function showPotaSignInBanner(){
@@ -334,6 +341,7 @@ function whenPotaSessionReady(onReady, onFail, timeoutMs){
             sessionStorage.setItem('POTAPLUS_AUTH', JSON.stringify({
               callsign: data.callsign || '',
               token: data.token || '',
+              userId: data.userId || '',
               t: Date.now()
             }));
           }
@@ -849,7 +857,7 @@ function isPotaPlusChromeNode(n){
   if( n.getAttribute && n.getAttribute('data-marker') ){
     return true;
   }
-  if( n.id && /^potaplus_|^filter_container$|^scan_container$|^spacewx_container$|^myawards_container$|^earned_container$|^widget_rigref_container$/.test(n.id) ){
+  if( n.id && /^potaplus_|^filter_container$|^scan_container$|^spacewx_container$|^myawards_container$|^earned_container$|^widget_rigref_container$|^session_bar_container$/.test(n.id) ){
     return true;
   }
   return !!(n.closest && n.closest('#potaplus_toolbar, #potaplus_widgets, #potaplus_infostrip, #potaplus_log_dialog, [data-potaplus-log-dialog], [data-marker]'));
@@ -2152,6 +2160,24 @@ function setOptionsDefaults( options ){
 	}
 	if( ! options.hasOwnProperty('spotAlertThrottleSec') ){
 	  options.spotAlertThrottleSec = 15;
+	}
+	if( ! options.hasOwnProperty('enableSpotMixStrip') ){
+	  options.enableSpotMixStrip = false;
+	}
+	if( ! options.hasOwnProperty('enableSpotFreshness') ){
+	  options.enableSpotFreshness = false;
+	}
+	if( ! options.hasOwnProperty('enableLiveDistance') ){
+	  options.enableLiveDistance = false;
+	}
+	if( ! options.hasOwnProperty('enableNearAwardHints') ){
+	  options.enableNearAwardHints = false;
+	}
+	if( ! options.hasOwnProperty('enableSessionBar') ){
+	  options.enableSessionBar = false;
+	}
+	if( ! options.hasOwnProperty('enableExpandedAwards') ){
+	  options.enableExpandedAwards = true;
 	}
 	return options;
 }
