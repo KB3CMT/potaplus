@@ -37,6 +37,14 @@ function eq(name, got, want) {
   if (g !== w) fail.push(`${name}: got ${g} expected ${w}`);
 }
 
+eq('isPotaHost pota.app', ctx.isPotaHost(), true);
+ctx.location.hostname = 'next.pota.app';
+eq('isPotaHost rejects next.pota.app', ctx.isPotaHost(), false);
+ctx.location.hostname = 'dev.pota.app';
+eq('isPotaHost dev.pota.app', ctx.isPotaHost(), true);
+ctx.location.hostname = 'www.pota.app';
+eq('isPotaHost www.pota.app', ctx.isPotaHost(), true);
+ctx.location.hostname = 'pota.app';
 eq('nfer ignores location codes', ctx.nferParkRefs('K-1001', 'US-CO,US-UT', ''), []);
 eq(
   'nfer from 2-fer comment',

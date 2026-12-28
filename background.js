@@ -113,7 +113,7 @@ function potaPageEntry(url) {
   }
   try {
     var u = new URL(url);
-    if (!/^(www\.)?pota\.app$|^(next|dev)\.pota\.app$/.test(u.hostname)) {
+    if (!/^(www\.)?pota\.app$|^dev\.pota\.app$/.test(u.hostname)) {
       return null;
     }
     var path = u.pathname || '/';

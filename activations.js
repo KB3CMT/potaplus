@@ -8,7 +8,6 @@ window.__POTAPLUS_ACT__ = true;
 var session_info = getPOTASettings();
 var potaSettings = session_info.potaSettings;
 var TOKEN = session_info.apiToken;
-var THEMECLASS = potaSettings.darkMode ? 'theme--dark' : 'theme--light';
 var MYCALL = potaSettings.callsign;
 console.log("MYCALL: ", MYCALL);
 
@@ -20,7 +19,6 @@ function applyPotaPlusSession(s) {
   session_info = s;
   potaSettings = s.potaSettings;
   TOKEN = s.apiToken;
-  THEMECLASS = potaSettings.darkMode ? 'theme--dark' : 'theme--light';
   MYCALL = potaSettings.callsign;
   console.log("MYCALL: ", MYCALL);
   if( String(prevCall || '') !== String(MYCALL || '') ){
@@ -202,23 +200,13 @@ paintActivations = debounceFn(function(){
       var objs;
       if( LISTMODE ){
 	var cmap = mapTableColumns(row.closest('table'), ACTIVATION_COLUMN_ALIASES);
-	if( true ){
-	  objs = {
-	    call:		cellAt(row, cmap.call) || cells[2] || cells[0],
-	    park_num:		cellAt(row, cmap.park_num) || cells[3] || cells[1],
-	    park_name:		cellAt(row, cmap.park_num) || cells[3] || cells[1],
-	    park_region:	cellAt(row, cmap.park_region) || cells[4] || cells[2],
-	    comments:		cellAt(row, cmap.comments) || cells[6],
-	  };
-	} else {
-	  objs = {
-	    call: cells[2],
-	    park_num: cells[3],
-	    park_name: cells[3],
-	    park_region: cells[4],
-	    comments: cells[6],
-	  };
-	}
+	objs = {
+	  call:		cellAt(row, cmap.call) || cells[2] || cells[0],
+	  park_num:		cellAt(row, cmap.park_num) || cells[3] || cells[1],
+	  park_name:		cellAt(row, cmap.park_num) || cells[3] || cells[1],
+	  park_region:	cellAt(row, cmap.park_region) || cells[4] || cells[2],
+	  comments:		cellAt(row, cmap.comments) || cells[6],
+	};
       } else {
 	objs = {
 	  call: ( cardTitle(row)

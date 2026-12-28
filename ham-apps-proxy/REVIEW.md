@@ -31,7 +31,7 @@ external API.
 | B6 | ADIF `length` in characters | UTF-8 encode then byte length. |
 | B7 | markup field values unescaped | Field values XML-escaped. CMD wrappers stay raw. |
 | B11 | `/version` `data` is a JSON string | Unchanged (wire compat). `/capabilities` carries a real object. |
-| B12 | 404 had no CORS | CORS on 404 and OPTIONS. |
+| B12 | 404 had no CORS | CORS on 404 and OPTIONS. 1.09.00 later used the same NPH header helper as other paths so 404 is HTTP/1.1 (raw HTTP/1.0 404 could reset keep-alive clients). |
 | P4 | new OmniRig COM object every QSY | Cached, dropped on error. |
 | C1 / C2 | ping / writeINET `close` | Kept. TCP ping is now connect (still closes). |
 

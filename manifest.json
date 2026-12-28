@@ -25,7 +25,6 @@
     "web_accessible_resources": [{
       "matches": [
         "https://pota.app/*",
-        "https://next.pota.app/*",
         "https://dev.pota.app/*"
       ],
       "resources": [
@@ -42,7 +41,6 @@
     ],
     "host_permissions": [
 	    "https://pota.app/*",
-	    "https://next.pota.app/*",
 	    "https://dev.pota.app/*",
 	    "https://api.pota.app/*",
 	    "https://devapi.pota.app/*",

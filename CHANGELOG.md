@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+**Dropped next.pota.app**
+pota.app has fully cut over. Host permissions and web-accessible resource
+matches no longer include `https://next.pota.app/*`. The page-bridge Vue 2
+session harvest and unused `tableView` / `bandFilter` cookie shims are gone.
+
+**ham-apps-proxy**
+Unknown paths now use the same NPH CORS headers as other responses (HTTP/1.1
+404) instead of a raw HTTP/1.0 404 that could reset keep-alive clients. The
+`pp` module list in the script POD now includes `-M Encode`, matching the
+README pack command.
+
 ## v1.11.3 — 2026-12-16
 
 **pota.app compatibility (Dec 2026)**
@@ -284,4 +295,4 @@ and drops features that pota.app now has built in.
 
 **Kept:** sign-in fix and page bridge, QSY (Commander/OmniRig/ACLog/Logger32), logging via K2DW's ham-apps-proxy and QRZ, Spot+Log (`POST api.pota.app/spot`), the SFI/A/K widget, RigRef solar widget, UTC clock, My Awards and New awards widgets, WAS and Locations badges, the band-edge warning, the QRZ icon, scan, row toggles, the activator and park bio panels, the toolbar popup, and options storage.
 
-next.pota.app still serves the same build, so it stays in the host permissions.
+next.pota.app still served the same build at the time, so 1.10.0 kept it in the host permissions.
