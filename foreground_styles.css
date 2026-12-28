@@ -108,7 +108,7 @@ input#btn_qsy,
    The dialog is placed inside .v-application, so these --v-theme-* variables
    track light/dark (and theme switches). Fallbacks are the old light colors.
    Colors are explicit (with -webkit-text-fill-color) because Vuetify's form
-   styles otherwise leak in (white-on-white on next.pota.app). */
+   styles otherwise leak in (white-on-white on the Vuetify theme). */
 #potaplus_log_dialog {
 	color-scheme: light;
 	font-family: system-ui, sans-serif;

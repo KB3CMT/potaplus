@@ -2,7 +2,7 @@
 
 Setup: unzip `potaplus-1.11.0.zip` over your POTAPlus folder, open chrome://extensions, Reload the card, then hard-refresh https://pota.app/ (table view). Keep ham-apps-proxy running with your usual logger.
 
-Headless signed-out checks already cover: toolbar next to View (not below the table), table/card QSY/QSL, US/EU/Custom presets, hunt key map, `L` opens QSL and does not fire while typing, ADIF geo helper, n-fer from `2-fer:` comments, Options toggles default on for upgrades, region checkboxes not all orange, next.pota.app still live, no toolbar on /profile /activations /map. Needed-only, per-callsign save, WAS/Locations badges, and live alerts need you signed in.
+Headless signed-out checks already cover: toolbar next to View (not below the table), table/card QSY/QSL, US/EU/Custom presets, hunt key map, `L` opens QSL and does not fire while typing, ADIF geo helper, n-fer from `2-fer:` comments, Options toggles default on for upgrades, region checkboxes not all orange, no toolbar on /profile /activations /map. Needed-only, per-callsign save, WAS/Locations badges, and live alerts need you signed in.
 
 ## 1.10.1 still works
 

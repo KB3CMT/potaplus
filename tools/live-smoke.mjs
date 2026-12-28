@@ -18,17 +18,6 @@ if (!chrome) {
   process.exit(2);
 }
 
-function curlHead(url) {
-  try {
-    return execSync(`curl -sI -o /tmp/pp-head.txt -w '%{http_code} %{url_effective}' --max-redirs 5 -L '${url}'`, {
-      encoding: 'utf8',
-    }).trim();
-  } catch (e) {
-    return 'err ' + e.message;
-  }
-}
-
-const nextStatus = execSync(`curl -sI --max-redirs 0 'https://next.pota.app/' | head -n 20`, { encoding: 'utf8' });
 const wwwStatus = (() => {
   try {
     return execSync(`curl -sI --max-redirs 0 'https://www.pota.app/'`, { encoding: 'utf8' });
@@ -210,9 +199,7 @@ async function dumpPage(url, label, extra) {
 }
 
 const out = {
-  nextHeaders: nextStatus.slice(0, 400),
   www: wwwStatus.slice(0, 200),
-  nextFollow: curlHead('https://next.pota.app/'),
 };
 
 out.spots = await dumpPage('https://pota.app/', 'spots');
@@ -261,13 +248,9 @@ out.hide = await dumpPage('https://pota.app/', 'hide', async (p) => {
 });
 out.activations = await dumpPage('https://pota.app/activations', 'activations');
 out.profile = await dumpPage('https://pota.app/profile/K2DW', 'profile');
-out.next = await dumpPage('https://next.pota.app/', 'next');
 out.swErr = swErr;
 
 const fail = [];
-if (!/HTTP\/2 200/.test(out.nextHeaders) || /location:\s*https:\/\/pota\.app/i.test(out.nextHeaders)) {
-  fail.push('next.pota.app should still 200 without redirecting to pota.app');
-}
 if (!out.spots.info.toolbar) fail.push('spots missing toolbar');
 if (out.spots.info.ver && !/1\.11\./.test(out.spots.info.ver)) fail.push('version label ' + out.spots.info.ver);
 if (out.spots.info.toolbar && !out.spots.info.toolbarInHeader && (out.spots.info.toolbarY == null || out.spots.info.toolbarY > 400)) {

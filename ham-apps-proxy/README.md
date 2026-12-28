@@ -57,7 +57,7 @@ No new CPAN modules. Extra pack flags vs 1.08.03: `-M Encode -M Getopt::Long` (b
 
 | Path | sha256 | Size |
 | --- | --- | --- |
-| `src/ham-apps-proxy.pl` (1.09.00 source) | `8d4db6dc9c4620ccd1bd3a1966d66341222dc9cfd01230700c26ac4422bccc34` | 20643 |
+| `src/ham-apps-proxy.pl` (1.09.00 source) | `8895d5c3611740848193ccd81f9c8aa151bc6753aeb670f0f033f2884c33fbe5` | 20697 |
 | `releases/ham-apps-proxy-1.08.03.zip` (last packed rebuild) | `b6ac5dea1f3473a3088823f68458c181738100230a26e7d839d552dd6c43ce92` | 4693171 |
 | `ham-apps-proxy.exe` inside that zip | `96e4dc77a9900de40bf4b0b31d205583a94c4ef32a105887e3847908552469f0` | 10268177 |
 | `releases/ham-apps-proxy-1.08.02.zip` (previous packed rebuild) | `27590aae29b1a9a6a5e2f12b3c7f72eb8d6f822605ca7e1a3bd2077b27ffca17` | 4693068 |

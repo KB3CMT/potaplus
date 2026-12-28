@@ -50,7 +50,7 @@ this script will start on other OS for tests). Getopt::Long is core.
   cpanm Win32::OLE
   cpanm IO::Socket::Timeout
   cpanm HTTP::Server::Simple::CGI
-  pp -o ham-apps-proxy.exe -M IO::Socket::INET -M IO::Socket::Timeout -M Errno -M CGI -M HTTP::Server::Simple::CGI -M Win32::OLE -M JSON -M Data::Dumper -M Getopt::Long ham-apps-proxy.pl
+  pp -o ham-apps-proxy.exe -M IO::Socket::INET -M IO::Socket::Timeout -M Errno -M CGI -M HTTP::Server::Simple::CGI -M Win32::OLE -M JSON -M Data::Dumper -M Encode -M Getopt::Long ham-apps-proxy.pl
 
 Run:
   ham-apps-proxy.exe
@@ -169,13 +169,15 @@ BEGIN {
       });
     }
     else {
-      print "HTTP/1.0 404 Not found\r\n";
-      print "Access-Control-Allow-Origin: *\r\n";
-      print "Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n";
-      print $cgi->header,
-            $cgi->start_html('Not found'),
-            $cgi->h1('Not found: ' . $cgi->path_info),
-            $cgi->end_html;
+      # Same NPH JSON/text envelope as other paths. A raw HTTP/1.0 404 plus
+      # a second CGI header poisoned keep-alive clients (Node ECONNRESET).
+      print $cgi->header(
+        -type   => 'text/plain',
+        -nph    => 1,
+        -status => '404 Not found',
+        cors_headers(),
+      );
+      print 'Not found: ' . ($cgi->path_info || '');
     }
   }
 

@@ -1,5 +1,5 @@
 // Runs in the page (MAIN) world so we can read Vue/Pinia + Amplify session
-// that the isolated content script cannot see. next.pota.app keeps the
+// that the isolated content script cannot see. pota.app keeps the
 // logged-in callsign on the Pinia "user" store (JWT claim pota:callsign),
 // not in the POTA_SETTINGS cookie.
 (function () {
@@ -173,69 +173,6 @@
     return typeof s === 'string' && s.split('.').length === 3 && s.length > 40;
   }
 
-  function findJwtInObject(obj, depth) {
-    if (!obj || depth > 4) {
-      return '';
-    }
-    if (typeof obj === 'string') {
-      return isJwtLike(obj) ? obj : '';
-    }
-    if (typeof obj !== 'object') {
-      return '';
-    }
-    var prefer = ['token', 'idToken', 'jwtToken', 'id_token', 'accessToken'];
-    var i;
-    for (i = 0; i < prefer.length; i++) {
-      if (isJwtLike(obj[prefer[i]])) {
-        return obj[prefer[i]];
-      }
-    }
-    try {
-      var keys = Object.keys(obj);
-      for (i = 0; i < keys.length && i < 50; i++) {
-        var nested = findJwtInObject(obj[keys[i]], depth + 1);
-        if (nested) {
-          return nested;
-        }
-      }
-    } catch (e) {}
-    return '';
-  }
-
-  function fromVue2() {
-    var appEl = document.querySelector('#app');
-    var vue = appEl && appEl.__vue__;
-    if (!vue) {
-      return null;
-    }
-    var token = '';
-    var callsign = '';
-    try {
-      var store = vue.$store && vue.$store.state;
-      if (store) {
-        token = findJwtInObject(store, 0);
-        callsign = (store.user && (store.user.callsign || store.user.effectiveCallsign)) || store.callsign || '';
-      }
-    } catch (e) {}
-    if (!token) {
-      try {
-        token = findJwtInObject(vue.$data, 0);
-      } catch (e2) {}
-    }
-    if (!callsign) {
-      try {
-        callsign = (vue.$data && (vue.$data.callsign || (vue.$data.user && vue.$data.user.callsign))) || '';
-      } catch (e3) {}
-    }
-    if (!token && !callsign) {
-      return null;
-    }
-    return {
-      callsign: looksLikeCallsign(callsign) ? callsign : (callsign || ''),
-      token: token || ''
-    };
-  }
-
   var amplifyStarted = false;
   function fromAmplify() {
     if (amplifyStarted) {
@@ -264,7 +201,7 @@
 
   function harvest() {
     fromAmplify();
-    var found = fromPinia() || fromVue2();
+    var found = fromPinia();
     if (found && found.token) {
       return publish(found.callsign, found.token);
     }

@@ -51,7 +51,7 @@ function parseCookie(str){
 
 function isPotaHost(){
   var h = location.hostname || '';
-  return h === 'pota.app' || h === 'www.pota.app' || h === 'next.pota.app' || h === 'dev.pota.app';
+  return h === 'pota.app' || h === 'www.pota.app' || h === 'dev.pota.app';
 }
 
 function isPotaDevHost(){
@@ -264,13 +264,6 @@ function getPOTASettings(){
   }
   if( typeof potaSettings !== 'object' || potaSettings === null ){
     potaSettings = {};
-  }
-  // next.pota.app renamed tableView -> viewMode and stores bandFilter as an array.
-  if( potaSettings.viewMode && typeof potaSettings.tableView === 'undefined' ){
-    potaSettings.tableView = potaSettings.viewMode === 'table';
-  }
-  if( Array.isArray(potaSettings.bandFilter) ){
-    potaSettings.bandFilter = potaSettings.bandFilter.length ? potaSettings.bandFilter : 'All';
   }
   potaSettings.darkMode = !!potaSettings.darkMode;
   var callsign = (potaSettings.callsign || '').toString().trim();
