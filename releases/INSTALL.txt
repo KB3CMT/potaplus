@@ -1,4 +1,4 @@
-POTAPlus 1.11.4
+POTAPlus 1.12.0
 ===============
 
 Install and docs:
@@ -25,7 +25,7 @@ FIRST INSTALL
    (the one that contains manifest.json).
 5. If Chrome asks for site access, allow pota.app / api.pota.app.
 6. Open https://pota.app — you should see
-   the POTAPlus toolbar (version v1.11.4) next to the View picker.
+   the POTAPlus toolbar (version v1.12.0) next to the View picker.
 7. Open the extension Options page and enable the features you want.
 
 UPGRADE
@@ -37,6 +37,11 @@ UPGRADE
 
 WHAT THIS BUILD ADDS
 --------------------
+- Opt-in live stats: band/mode/source mix, freshness/expiry/RBN/pileup hints, distance/bearing, richer park and activator bios (1.12.0).
+- Signed-in award extras: Early Shift, Activator P2P, DX Entities, Activator Parks, near-award ~N, streaks, Firsts, band breakdown, recent awards (1.12.0).
+- Local session tracker (Reset Session), 24h band-opening timeline, activator pace. New Spots visuals default off in Options (1.12.0).
+- Activations: no duplicate Needed Parks "0" badge (pota.app paints NEED/ATNO). Vuetify 3 theme on injected buttons. Phone List hidden-Location fallback, map/phone QSY/QSL, multi-location Spot+Log locationDesc, /v1/spots spot bio (1.12.0).
+- Duplicate DOM id and listener/poll fixes, proxy JSON success:0 handling, dead-code removal, .potaplus-hidden. ham-apps-proxy 1.09.01 empty-return / empty-WD4DAN / Logger32 port note (still source-only; pack exe on Windows).
 - Dropped next.pota.app (pota.app cut over). Vue 2 harvest, tableView/bandFilter shims, unused Vuetify 2 activations THEMECLASS (1.11.4).
 - ham-apps-proxy 1.09.01 source: NPH HTTP/1.1 CORS on 404; POD pp includes -M Encode. Pack the exe on Windows; 1.08.03 remains the last shipped exe.
 - pota.app Dec 2026: Hide controls parks chrome; location codes; multi-park n-fer / Spot+Log; 630m/2190m (1.11.3).
