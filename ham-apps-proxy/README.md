@@ -18,7 +18,7 @@ The process stays in the **foreground** (`run()`, Ctrl+C to stop). 1.08.x called
 
 ## Wire contract
 
-URL paths and query params are the same as 1.08.03, so POTA Plus 1.11.x works against this proxy and a 1.09.01-aware extension still works against 1.08.03 (and 1.08.01 for the official ACLog / DXLab / Log4OM / Logger32 / OmniRig / PstRotator paths).
+URL paths and query params are the same as 1.08.03, so POTA Plus 1.12.x works against this proxy and a 1.09.01-aware extension still works against 1.08.03 (and 1.08.01 for the official ACLog / DXLab / Log4OM / Logger32 / OmniRig / PstRotator paths).
 
 | Path | Notes |
 | --- | --- |

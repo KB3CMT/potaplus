@@ -1,16 +1,16 @@
 {
   "name": "POTAPlus (getontheair.app build)",
-  "version": "1.11.4",
+  "version": "1.12.0",
   "released": "2026-12-28",
-  "zip": "https://getontheair.app/downloads/potaplus-1.11.4.zip",
+  "zip": "https://getontheair.app/downloads/potaplus-1.12.0.zip",
   "zip_current": "https://getontheair.app/downloads/potaplus.zip",
-  "sha256": "01a215fffb97748b2906f8ecaf08762f7eb06a808302f6e33c990eb7c80ebfbe",
-  "size": 98815,
-  "changelog": "https://getontheair.app/guide/software/potaplus/#v1114-2026-12-28",
+  "sha256": "12cf8bbc73c4f3c0505223c10ad5fce5f18381def64e110dde594f66ad306165",
+  "size": 118058,
+  "changelog": "https://getontheair.app/guide/software/potaplus/#v1120-2026-12-28",
   "previous": {
-    "version": "1.11.3",
-    "zip": "https://getontheair.app/downloads/potaplus-1.11.3.zip",
-    "sha256": "4f52327dbfff8e7d980c8501ac751639c05897aa1490dc2311788939b7c5a433"
+    "version": "1.11.4",
+    "zip": "https://getontheair.app/downloads/potaplus-1.11.4.zip",
+    "sha256": "01a215fffb97748b2906f8ecaf08762f7eb06a808302f6e33c990eb7c80ebfbe"
   },
   "fallback": {
     "version": "1.09.04",
