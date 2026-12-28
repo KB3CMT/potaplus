@@ -1,6 +1,6 @@
 # POTA Plus
 
-A Chrome extension that adds hunter tools on [pota.app](https://pota.app/): QSY, logging via ham-apps-proxy, region-filter presets, n-fer auto-fill, ADIF STATE/DXCC, keyboard hunt mode, and needed-spot alerts.
+A Chrome extension that adds hunter tools on [pota.app](https://pota.app/): QSY, logging via ham-apps-proxy, region-filter presets, n-fer auto-fill, ADIF STATE/DXCC, keyboard hunt mode, needed-spot alerts, and optional live stats (band/mode/source mix, award progress, session metrics). New Spots visuals stay behind Options toggles so the page stays uncluttered.
 
 POTAPlus was originally written by David Westbrook, K2DW. This repository is the getontheair.app build.
 

@@ -85,6 +85,7 @@ chrome.runtime.onInstalled.addListener(() => {
 var POTAPLUS_SHARED_SCRIPTS = [
   'include/lz-string.min.js',
   'include/potaplus-util.js',
+  'include/potaplus-stats.js',
   'include/potaplus-proxy.js'
 ];
 

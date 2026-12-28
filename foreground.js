@@ -78,6 +78,7 @@ var session_info = getPOTASettings();
 var potaSettings = session_info.potaSettings;
 var TOKEN = session_info.apiToken;
 var MYCALL = potaSettings.callsign;
+var MY_USER_ID = session_info.userId || '';
 console.log("MYCALL: ", MYCALL);
 
 function applyPotaPlusSession(s) {
@@ -89,6 +90,7 @@ function applyPotaPlusSession(s) {
   potaSettings = s.potaSettings;
   TOKEN = s.apiToken;
   MYCALL = potaSettings.callsign;
+  MY_USER_ID = s.userId || MY_USER_ID || '';
   POTA_API_OPTS = getPotaApiOpts(TOKEN);
   console.log("MYCALL: ", MYCALL);
   if( String(prevCall || '') !== String(MYCALL || '') ){
@@ -99,8 +101,13 @@ function applyPotaPlusSession(s) {
     MYAWARDS_PARKS = null;
     MYAWARDS_LATESHIFT = null;
     MYAWARDS_EARNED = {};
+    MYAWARDS_EXPANDED = {};
+    NEAR_AWARD_PROGRESS = [];
     SPOT_ALERT_SEEN = {};
     SPOT_ALERT_SEEDED = false;
+  }
+  if( MY_USER_ID ){
+    sendChromeMessage("set__MY_USER_ID", MY_USER_ID);
   }
   if( MYCALL ){
     sendChromeMessage("set__MYCALL", MYCALL);
@@ -454,6 +461,134 @@ chrome.runtime.sendMessage({ message: "get__SPOTS_FEED" }, response => {
       }
 });
 
+var SESSION_TRACKER = typeof emptySessionState === 'function' ? emptySessionState() : { started: Date.now(), events: [] };
+var BAND_TIMELINE = typeof emptyBandTimeline === 'function' ? emptyBandTimeline() : { samples: [] };
+var PACE_SNAPSHOT = {};
+var NEAR_AWARD_PROGRESS = [];
+var MYAWARDS_EXPANDED = {};
+var SESSION_SAVE_T = 0;
+var TIMELINE_SAVE_T = 0;
+var LAST_TIMELINE_T = 0;
+
+chrome.runtime.sendMessage({ message: 'get__SESSION_TRACKER' }, function(response){
+  if( response && response.message === 'success' && response.payload && Array.isArray(response.payload.events) ){
+    SESSION_TRACKER = response.payload;
+  }
+});
+chrome.runtime.sendMessage({ message: 'get__BAND_TIMELINE' }, function(response){
+  if( response && response.message === 'success' && response.payload && Array.isArray(response.payload.samples) ){
+    BAND_TIMELINE = response.payload;
+  }
+});
+chrome.runtime.sendMessage({ message: 'get__PACE_SNAPSHOT' }, function(response){
+  if( response && response.message === 'success' && response.payload && typeof response.payload === 'object' ){
+    PACE_SNAPSHOT = response.payload;
+  }
+});
+chrome.runtime.sendMessage({ message: 'get__MY_USER_ID' }, function(response){
+  if( response && response.message === 'success' && response.payload && ! MY_USER_ID ){
+    MY_USER_ID = String(response.payload);
+  }
+});
+
+function persistSessionSoon(){
+  if( SESSION_SAVE_T ){ clearTimeout(SESSION_SAVE_T); }
+  SESSION_SAVE_T = setTimeout(function(){
+    SESSION_SAVE_T = 0;
+    sendChromeMessage('set__SESSION_TRACKER', SESSION_TRACKER);
+  }, 400);
+}
+function persistTimelineSoon(){
+  if( TIMELINE_SAVE_T ){ clearTimeout(TIMELINE_SAVE_T); }
+  TIMELINE_SAVE_T = setTimeout(function(){
+    TIMELINE_SAVE_T = 0;
+    sendChromeMessage('set__BAND_TIMELINE', BAND_TIMELINE);
+    sendChromeMessage('set__PACE_SNAPSHOT', PACE_SNAPSHOT);
+  }, 800);
+}
+function readLiveSpotsSnap(){
+  try {
+    return readSpotsSnapshot(sessionStorage.getItem('POTAPLUS_SPOTS_SNAP') || '[]');
+  } catch (e) {
+    return [];
+  }
+}
+function recordHuntEvent(type, info){
+  if( typeof recordSessionEvent !== 'function' ){
+    return;
+  }
+  info = info || {};
+  var parkWorked = PARKS_HUNTED && findInList(PARKS_HUNTED, function(x){ return x && x.reference === info.park; });
+  var loc = String(info.region || '').replace(/,.+/, '');
+  var locHunted = LOCATIONS_HUNTED && findInList(LOCATIONS_HUNTED, function(x){ return x && x.locationDesc === loc; });
+  SESSION_TRACKER = recordSessionEvent(SESSION_TRACKER, {
+    t: Date.now(),
+    type: type,
+    band: info.band || '',
+    mode: info.mode || '',
+    park: info.park || '',
+    region: loc,
+    needed: Array.isArray(PARKS_HUNTED) && ! parkWorked,
+    newRegion: Array.isArray(LOCATIONS_HUNTED) && ! locHunted
+  });
+  persistSessionSoon();
+  if( typeof paintSessionBar === 'function' ){
+    paintSessionBar();
+  }
+}
+function refreshAwardsTooltip(){
+  var box = document.querySelector('#myawards_container');
+  if( ! box ){ return; }
+  var map = {};
+  if( MYAWARDS_PARKS ){
+    map['Hunter Parks'] = { current: MYAWARDS_PARKS.numParks, next: MYAWARDS_PARKS.nextAwardLevel };
+  }
+  if( MYAWARDS_LATESHIFT ){
+    map['Late Shift'] = { current: MYAWARDS_LATESHIFT.contacts, next: MYAWARDS_LATESHIFT.nextAwardLevel };
+  }
+  Object.keys(MYAWARDS_EXPANDED || {}).forEach(function(k){
+    if( ! map[k] ){ map[k] = MYAWARDS_EXPANDED[k]; }
+  });
+  box.title = typeof expandedAwardsTooltip === 'function' ? expandedAwardsTooltip(map) : '';
+}
+function paintSpotMixStrip(spots, spotAttributes){
+  var host = document.getElementById('potaplus_mixstrip');
+  if( ! host ){ return; }
+  if( ! OPTIONS || ! OPTIONS.enableSpotMixStrip ){
+    host.style.display = 'none';
+    return;
+  }
+  host.style.display = '';
+  var summary = summarizeSpotMix(spots, spotAttributes);
+  var labels = formatSpotMixStrip(summary);
+  var body = host.querySelector('.potaplus-mixstrip-body');
+  if( body ){
+    body.innerHTML =
+      '<span>' + escapeHtml(labels.bands || '') + '</span>' +
+      '<span class="potaplus-infostrip-sep">·</span>' +
+      '<span>' + escapeHtml(labels.modes || '') + '</span>' +
+      '<span class="potaplus-infostrip-sep">·</span>' +
+      '<span>' + escapeHtml(labels.sources || '') + '</span>';
+  }
+  var toggle = host.querySelector('.potaplus-mixstrip-toggle');
+  if( toggle ){
+    toggle.textContent = 'Activity ' + (summary.total || 0);
+  }
+}
+function paintSessionBar(){
+  var host = document.getElementById('session_bar_container');
+  if( ! host ){ return; }
+  if( ! OPTIONS || ! OPTIONS.enableSessionBar ){
+    host.style.display = 'none';
+    return;
+  }
+  host.style.display = '';
+  var label = host.querySelector('.potaplus-session-label');
+  if( label ){
+    label.textContent = formatSessionBar(computeSessionMetrics(SESSION_TRACKER, Date.now()));
+  }
+}
+
 function updateSpotBio( spots ){
 	if( ! OPTIONS.enableOpProfileInfo ){
 		return;
@@ -643,7 +778,7 @@ function updateParkBio( p ){
 	var div = document.querySelector('#parkbio_container_');
 	var divMap = document.querySelector('#parkmap_container_');
 	var data = p['info'];
-	var stats = p['stats'];
+	var stats = p['stats'] || {};
 	var mapZoom = 3;
 	var mapDim = "100x100";  // W x H pixels
 	var longLat = data['longitude'] + ',' + data['latitude'];
@@ -657,23 +792,10 @@ function updateParkBio( p ){
 				<br/>
 		</span>
 	`;
-	var myGrid = OPTIONS.loggingConfig.homeGrid || '';
-	var parkGrid = data['grid6'] || '';
+	var myGrid = (OPTIONS.loggingConfig && OPTIONS.loggingConfig.homeGrid) || '';
 	var distanceInfo = '';  // for distance and bearing HTML
-	if( myGrid.length == 6 && parkGrid.length == 6 ){
-		var loc1 = myGrid   + '55AA';
-		var loc2 = parkGrid + '55AA';
-
-		var geo1 = conv_loc_to_deg(loc1);
-		var geo2 = conv_loc_to_deg(loc2);
-
-		var lon1 = geo1.longitude * deg2rad;
-		var lat1 = geo1.latitude * deg2rad;
-
-		var lon2 = geo2.longitude * deg2rad;
-		var lat2 = geo2.latitude * deg2rad;
-
-		var greatCircle = calc_gc(lat1, -lon1, lat2, -lon2);
+	var gc = typeof spotDistanceBearing === 'function' ? spotDistanceBearing(myGrid, data) : null;
+	if( gc ){
 		distanceInfo = `
 			<div style="
 				border: 2px solid black;
@@ -684,15 +806,15 @@ function updateParkBio( p ){
 				display: inline;
 				">
 				&nbsp;&nbsp;
-				${round( greatCircle.deg )}&deg;
+				${round( gc.deg )}&deg;
 				&nbsp;&nbsp;
-				${round( greatCircle.mi  )} miles
+				${round( gc.mi  )} miles
 				&nbsp;&nbsp;
 			</div>
 		`;
 		if( OPTIONS.enableRotor ){
 			var rotor = (typeof PotaPlusProxy !== 'undefined')
-			  ? PotaPlusProxy.buildRotor(OPTIONS.rotorConfig, parkGrid)
+			  ? PotaPlusProxy.buildRotor(OPTIONS.rotorConfig, data.grid6 || data.grid4 || '')
 			  : null;
 			var url = rotor && rotor.url ? rotor.url : '';
 			distanceInfo += `
@@ -725,13 +847,25 @@ function updateParkBio( p ){
 			src="https://api.pota.app/styles/v1/mapbox/outdoors-v11/static/pin-l-park+f74e4e(${longLat})/${longLat},${mapZoom},0,0/${mapDim}?access_token=pk.eyJ1IjoibjBhdyIsImEiOiJjand6aW5vMHoxZ29qNDluNW1rcnQ1Ymw3In0.Maco-UBPruDo_Gh13oBKPw"
 		></a>
 		<span style="font-size:smaller">
-			${data['grid6']}
-				${data['locationDesc']}
-				${data['entityName'].replace('United States Of America','U.S.A')}
+			${escapeHtml(data['grid6'] || '')}
+				${escapeHtml(data['locationDesc'] || '')}
+				${escapeHtml(String(data['entityName'] || '').replace('United States Of America','U.S.A'))}
 				<br/>
-			${stats['activations']} Activations
-				<!-- ${stats['attempts']} -->
-				${stats['contacts']} qsos<br/>
+			${stats['activations'] != null ? escapeHtml(stats['activations']) + ' Activations' : ''}
+				${stats['attempts'] != null ? ' (' + escapeHtml(stats['attempts']) + ' attempts)' : ''}
+				${stats['contacts'] != null ? ' ' + escapeHtml(stats['contacts']) + ' qsos' : ''}<br/>
+			${(function(){
+				var rarity = typeof parkRaritySummary === 'function' ? parkRaritySummary(stats, data, {}) : null;
+				var firsts = typeof parkFirstsSummary === 'function' ? parkFirstsSummary(data) : null;
+				var bands = typeof formatParkBandProfile === 'function' ? formatParkBandProfile(p.bands || []) : '';
+				var bits = [];
+				if( rarity && rarity.label ){ bits.push(escapeHtml(rarity.label)); }
+				if( firsts && firsts.firstActivator ){ bits.push('FTA ' + escapeHtml(firsts.firstActivator)); }
+				if( firsts && firsts.firstHunter ){ bits.push('FTH ' + escapeHtml(firsts.firstHunter)); }
+				if( firsts && firsts.uniqueHunters != null ){ bits.push(escapeHtml(firsts.uniqueHunters) + ' hunters'); }
+				if( bands ){ bits.push(escapeHtml(bands)); }
+				return bits.length ? bits.join(' · ') + '<br/>' : '';
+			})()}
 			${distanceInfo}
 		</span>
 	`;
@@ -772,10 +906,28 @@ function updateBio( u ){
 				${otherCalls.join('<br/>')}
 		</div>
 		<span style="font-size:smaller">
-			<!-- ${data['stats']['awards']} awards ${data['stats']['endorsements']} endorsements	<br/> -->
-			Hunted ${hunter['parks']} parks ${hunter['qsos']} qsos	<br/>
-			${attempts['activations']} Activations ${attempts['parks']} parks ${attempts['qsos']} qsos	<br/>
-			${data['qth'] ? "Home QTH: "+data['qth'] : ''} <br/>
+			${(function(){
+				var standing = typeof activatorStandingSummary === 'function'
+				  ? activatorStandingSummary(Object.assign({}, data['stats'] || {}, { last_upload: data['last_upload'] }))
+				  : null;
+				var bits = [];
+				if( standing ){
+					if( standing.awards != null ){ bits.push(standing.awards + ' awards'); }
+					if( standing.endorsements != null ){ bits.push(standing.endorsements + ' endorsements'); }
+					if( standing.lastUpload ){ bits.push('upload ' + String(standing.lastUpload).replace(/T.*/, '')); }
+				}
+				return bits.length ? escapeHtml(bits.join(' · ')) + '<br/>' : '';
+			})()}
+			Hunted ${escapeHtml(hunter['parks'])} parks ${escapeHtml(hunter['qsos'])} qsos	<br/>
+			${escapeHtml(attempts['activations'])} Activations ${escapeHtml(attempts['parks'])} parks ${escapeHtml(attempts['qsos'])} qsos	<br/>
+			${data['qth'] ? "Home QTH: "+escapeHtml(data['qth']) : ''} <br/>
+			${(function(){
+				var recent = typeof recentActivitySummary === 'function' ? recentActivitySummary(data, 2) : [];
+				if( ! recent.length ){ return ''; }
+				return 'Recent: ' + recent.map(function(r){
+					return escapeHtml((r.date || '') + ' ' + (r.reference || ''));
+				}).join(' · ') + '<br/>';
+			})()}
 		</span>
 	`;
 }
@@ -829,6 +981,17 @@ function lookupParkHunted (park_num) {
 	if( PARK_INFO[park_num] && PARK_INFO[park_num]['info'] ){
 		if( youngerThan( PARK_INFO[park_num].updated, 20 ) ){
 			updateParkBio(PARK_INFO[park_num]);
+			if( ! PARK_INFO[park_num].bands ){
+				_fetch(POTA_API + '/park/bands/'+encodeURIComponent(park_num), POTA_API_OPTS)
+				  .then(function(r){ return r.json(); })
+				  .then(function(bands){
+					PARK_INFO[park_num].bands = typeof parkBandProfileSummary === 'function'
+					  ? parkBandProfileSummary(Array.isArray(bands) ? bands : (bands && bands.bands) || [], 5)
+					  : [];
+					sendChromeMessage("set__PARK_INFO", PARK_INFO);
+					updateParkBio(PARK_INFO[park_num]);
+				  }).catch(function(){});
+			}
 			return;
 		}
 	}
@@ -861,9 +1024,19 @@ function lookupParkHunted (park_num) {
 			}
 			var park_ref = data['reference'];
 			PARK_INFO[park_ref]['stats'] = data;
-			    // write PARK_INFO to cache.
-			sendChromeMessage("set__PARK_INFO",  PARK_INFO );
-			updateParkBio( PARK_INFO[park_ref] );
+			return _fetch(POTA_API + '/park/bands/'+encodeURIComponent(park_num), POTA_API_OPTS)
+			    .then(function(r2){ return r2.json(); })
+			    .then(function(bands){
+				PARK_INFO[park_ref]['bands'] = typeof parkBandProfileSummary === 'function'
+				  ? parkBandProfileSummary(Array.isArray(bands) ? bands : (bands && bands.bands) || [], 5)
+				  : [];
+				sendChromeMessage("set__PARK_INFO",  PARK_INFO );
+				updateParkBio( PARK_INFO[park_ref] );
+			    })
+			    .catch(function(){
+				sendChromeMessage("set__PARK_INFO",  PARK_INFO );
+				updateParkBio( PARK_INFO[park_ref] );
+			    });
 		    });
 	    });
 }
@@ -893,6 +1066,7 @@ function updateMyAwardsStat ( k, currentNum, nextLevel ){
 		"font-size": "larger",
 	  });
 	}
+	refreshAwardsTooltip();
 	return true;
 }
 
@@ -1340,6 +1514,112 @@ function loadLoggedInHunterData(){
     }); // fetch
   });  // get__MYAWARDS_LATESHIFT_cache
   ////////
+  function loadAwardSpec(cacheKey, path, currentKeys, nextKeys, name, onHit){
+    chrome.runtime.sendMessage({ message: 'get__' + cacheKey }, function(response){
+      if( response && response.message === 'success' && hunterCacheFresh(response.payload, MYCALL, 20) ){
+        var cached = response.payload && response.payload.data;
+        var progress = parseAwardProgress(cached, currentKeys, nextKeys);
+        if( progress ){
+          onHit(progress, cached);
+          return;
+        }
+      }
+      _fetch(POTA_API + path, POTA_API_OPTS)
+        .then(function(r){ return r.json(); })
+        .then(function(data){
+          if( isPotaAuthError(data) ){ return; }
+          var progress = parseAwardProgress(data, currentKeys, nextKeys);
+          if( ! progress ){
+            var near = typeof parseNearAwardProgress === 'function' ? parseNearAwardProgress(name, data) : null;
+            sendChromeMessage('set__' + cacheKey, hunterCachePayload(MYCALL, near || data));
+            onHit(null, near || data);
+            return;
+          }
+          sendChromeMessage('set__' + cacheKey, hunterCachePayload(MYCALL, progress));
+          onHit(progress, data);
+        }).catch(function(){});
+    });
+  }
+  if( OPTIONS.enableMyAwards && OPTIONS.enableExpandedAwards ){
+    [
+      ['MYAWARDS_EARLYSHIFT_cache', '/user/award/progress/hunter/earlyshift', ['contacts','current','count','qsos'], ['nextAwardLevel','nextLevel','next','target'], 'Early Shift'],
+      ['MYAWARDS_P2P_cache', '/user/award/progress/activator/p2p', ['contacts','current','count','qsos','parks'], ['nextAwardLevel','nextLevel','next','target'], 'Activator P2P'],
+      ['MYAWARDS_DX_cache', '/user/award/progress/hunter/dxentity', ['current','count','entities','dxcc'], ['nextAwardLevel','nextLevel','next','target'], 'DX Entities'],
+      ['MYAWARDS_ACTPARKS_cache', '/user/award/progress/activator/parks', ['numParks','parks','current','count'], ['nextAwardLevel','nextLevel','next','target'], 'Activator Parks']
+    ].forEach(function(spec){
+      loadAwardSpec(spec[0], spec[1], spec[2], spec[3], spec[4], function(progress){
+        if( ! progress ){ return; }
+        MYAWARDS_EXPANDED[spec[4]] = progress;
+        sendChromeMessage('set__MYAWARDS_EXPANDED_cache', hunterCachePayload(MYCALL, MYAWARDS_EXPANDED));
+        refreshAwardsTooltip();
+      });
+    });
+  }
+  if( OPTIONS.enableNearAwardHints ){
+    var nearSpecs = [
+      ['hunter', 'kilos'], ['hunter', 'repeatoffender'], ['hunter', 'sixpack'],
+      ['hunter', 'n1ccmultiband'], ['hunter', 'op2op'],
+      ['activator', 'kilos'], ['activator', 'repeatoffender'], ['activator', 'sixpack'],
+      ['activator', 'n1ccmultiband'], ['activator', 'op2op']
+    ];
+    NEAR_AWARD_PROGRESS = [];
+    chrome.runtime.sendMessage({ message: 'get__NEAR_AWARD_cache' }, function(response){
+      if( response && response.message === 'success' && hunterCacheFresh(response.payload, MYCALL, 20) && Array.isArray(response.payload.data) ){
+        NEAR_AWARD_PROGRESS = response.payload.data;
+        return;
+      }
+      var pending = nearSpecs.length;
+      var collected = [];
+      nearSpecs.forEach(function(spec){
+        _fetch(POTA_API + '/user/award/progress/' + spec[0] + '/' + spec[1], POTA_API_OPTS)
+          .then(function(r){ return r.json(); })
+          .then(function(data){
+            if( ! isPotaAuthError(data) ){
+              collected.push(parseNearAwardProgress(spec[0] + '/' + spec[1], data));
+            }
+          })
+          .catch(function(){})
+          .then(function(){
+            pending--;
+            if( pending <= 0 ){
+              NEAR_AWARD_PROGRESS = collected;
+              sendChromeMessage('set__NEAR_AWARD_cache', hunterCachePayload(MYCALL, collected));
+            }
+          });
+      });
+    });
+  }
+  function fetchStreaksIfPossible(){
+    if( ! OPTIONS.enableMyAwards || ! MY_USER_ID ){
+      return;
+    }
+    chrome.runtime.sendMessage({ message: 'get__STREAKS_cache' }, function(response){
+      if( response && response.message === 'success' && hunterCacheFresh(response.payload, MYCALL, 20) ){
+        return;
+      }
+      _fetch(POTA_API + '/v1/streaks/' + encodeURIComponent(MY_USER_ID), POTA_API_OPTS)
+        .then(function(r){ return r.json(); })
+        .then(function(data){
+          if( isPotaAuthError(data) ){ return; }
+          sendChromeMessage('set__STREAKS_cache', hunterCachePayload(MYCALL, parseStreaksPayload(data)));
+        }).catch(function(){});
+    });
+  }
+  if( MY_USER_ID ){
+    fetchStreaksIfPossible();
+  } else if( MYCALL ){
+    _fetch(POTA_API + '/profile/' + encodeURIComponent(MYCALL), POTA_API_OPTS)
+      .then(function(r){ return r.json(); })
+      .then(function(data){
+        var id = typeof userIdFromProfile === 'function' ? userIdFromProfile(data) : '';
+        if( id ){
+          MY_USER_ID = id;
+          sendChromeMessage('set__MY_USER_ID', MY_USER_ID);
+          fetchStreaksIfPossible();
+        }
+      }).catch(function(){});
+  }
+  ////////
   chrome.runtime.sendMessage({ message: "get__MYAWARDS_EARNED_cache" }, response => {
     if( ! OPTIONS.enableMyAwards ){
 	return;
@@ -1609,7 +1889,7 @@ function scanNext(delta, scanId, hops){   // delta=-1 for scan up, or +1 (defaul
       if( ! strip ){
         return;
       }
-      var ids = ['myawards_container', 'widget_rigref_container', 'spacewx_container', 'earned_container'];
+      var ids = ['myawards_container', 'widget_rigref_container', 'spacewx_container', 'earned_container', 'potaplus_mixstrip', 'session_bar_container'];
       var any = false;
       for( var i = 0; i < ids.length; i++ ){
         var n = document.getElementById(ids[i]);
@@ -1624,10 +1904,14 @@ function scanNext(delta, scanId, hops){   // delta=-1 for scan up, or +1 (defaul
       var awardsOn = !!(OPTIONS && OPTIONS.enableMyAwards);
       var wxOn = !!(OPTIONS && OPTIONS.enableSpaceWX);
       var solarOn = !!(OPTIONS && OPTIONS.enableWidget_RigRef);
+      var mixOn = !!(OPTIONS && OPTIONS.enableSpotMixStrip);
+      var sessionOn = !!(OPTIONS && OPTIONS.enableSessionBar);
       var a = document.getElementById('myawards_container');
       var e = document.getElementById('earned_container');
       var s = document.getElementById('spacewx_container');
       var r = document.getElementById('widget_rigref_container');
+      var mix = document.getElementById('potaplus_mixstrip');
+      var sess = document.getElementById('session_bar_container');
       if( a ){ a.style.display = awardsOn ? '' : 'none'; }
       if( e && ! awardsOn ){ e.style.display = 'none'; }
       if( s ){ s.style.display = wxOn ? '' : 'none'; }
@@ -1635,6 +1919,8 @@ function scanNext(delta, scanId, hops){   // delta=-1 for scan up, or +1 (defaul
         if( solarOn ){ loadWidgetImages(r); } // hidden images still download, so load only when on
         r.style.display = solarOn ? '' : 'none';
       }
+      if( mix ){ mix.style.display = mixOn ? '' : 'none'; }
+      if( sess ){ sess.style.display = sessionOn ? '' : 'none'; }
       refreshInfoStripVisibility();
     }
     function ensureInfoStripChild(id, build) {
@@ -1688,6 +1974,31 @@ function scanNext(delta, scanId, hops){   // delta=-1 for scan up, or +1 (defaul
         awardsEarnedNode.innerHTML = '';
         return awardsEarnedNode;
       });
+      ensureInfoStripChild('potaplus_mixstrip', function(){
+        var mix = document.createElement('div');
+        mix.setAttribute('id','potaplus_mixstrip');
+        mix.className = 'potaplus-mixstrip';
+        mix.style.display = 'none';
+        var open = false;
+        try { open = sessionStorage.getItem('POTAPLUS_MIXSTRIP_OPEN') === '1'; } catch (e) {}
+        if( open ){ mix.classList.add('is-open'); }
+        mix.innerHTML = '<button type="button" class="potaplus-mixstrip-toggle" aria-expanded="' + (open ? 'true' : 'false') + '">Activity</button><span class="potaplus-mixstrip-body"></span>';
+        mix.querySelector('.potaplus-mixstrip-toggle').addEventListener('click', function(ev){
+          ev.preventDefault();
+          var nowOpen = !mix.classList.contains('is-open');
+          mix.classList.toggle('is-open', nowOpen);
+          ev.currentTarget.setAttribute('aria-expanded', nowOpen ? 'true' : 'false');
+          try { sessionStorage.setItem('POTAPLUS_MIXSTRIP_OPEN', nowOpen ? '1' : '0'); } catch (e2) {}
+        });
+        return mix;
+      });
+      ensureInfoStripChild('session_bar_container', function(){
+        var bar = document.createElement('div');
+        bar.setAttribute('id','session_bar_container');
+        bar.style.display = 'none';
+        bar.innerHTML = '<span class="potaplus-session-label"></span>';
+        return bar;
+      });
       applyInfoStripOptionVisibility();
       if( MYAWARDS_PARKS ){
         updateMyAwardsStat('parks', MYAWARDS_PARKS.numParks, MYAWARDS_PARKS.nextAwardLevel);
@@ -1695,6 +2006,8 @@ function scanNext(delta, scanId, hops){   // delta=-1 for scan up, or +1 (defaul
       if( MYAWARDS_LATESHIFT ){
         updateMyAwardsStat('lateshift', MYAWARDS_LATESHIFT.contacts, MYAWARDS_LATESHIFT.nextAwardLevel);
       }
+      refreshAwardsTooltip();
+      paintSessionBar();
       if( OPTIONS && OPTIONS.enableSpaceWX ){
         paintSpaceWx();
       }
@@ -2003,6 +2316,12 @@ function logBtnClick(e2, doReSpot){
 			+ ' '
 			+ COMMENTS
 		    ;
+	    recordHuntEvent(doReSpot ? 'spotlog' : 'qsl', {
+		band: e2.target.getAttribute('data-band') || '',
+		mode: e2.target.getAttribute('data-mode') || '',
+		park: park_num || '',
+		region: park_region || ''
+	    });
 	    if( doReSpot ){
 		postPotaSpot({
 		  // pota.app re-spots a multi-operator activation as "CALL1, CALL2, ..."
@@ -2558,6 +2877,12 @@ function onQsySelect(btn){
   lookupOpHunted(callsign);
   lookupParkHunted(p);
   updateActivationBio(callsign, p);
+  recordHuntEvent('qsy', {
+    band: btn.getAttribute('data-band') || '',
+    mode: btn.getAttribute('data-logmode') || btn.getAttribute('data-mode') || '',
+    park: p || '',
+    region: btn.getAttribute('data-park_region') || ''
+  });
   chrome.runtime.sendMessage({
     message: "set__selectedcall",
     payload: callsign
@@ -2621,6 +2946,7 @@ paintSpots = debounceFn(function(){
     observer.disconnect();
 
     var SPOT_ATTRIBUTES = { "bands":{}, "modes":{}, "programs":{}, "regions":{} };
+    var LIVE_SPOTS = readLiveSpotsSnap();
 
     var COLOR1 = DARKMODE ? 'darkslategrey'	: 'lightgreen';
     var COLOR2 = DARKMODE ? 'dimgrey'		: 'inherit';
@@ -2951,6 +3277,7 @@ paintSpots = debounceFn(function(){
 	    data-freqorig="${escapeHtml(freqOrig)}"
 	    data-spotKey="${escapeHtml(spotKey)}"
 	    data-parknum="${escapeHtml(park_num)}"
+	    data-park_region="${escapeHtml(park_region)}"
 	    class="${btnClass}"
 	    ${ call == selectedcall ? 'CHECKED' : '' }
 	    />
@@ -3153,8 +3480,77 @@ paintSpots = debounceFn(function(){
       toggleInput.querySelector('input').style.setProperty( 'background-color', toggleBtnColor, (toggleBtnColor?'important':'') );
       }
 
+    var liveSpot = typeof findSpotSnapshot === 'function' ? findSpotSnapshot(LIVE_SPOTS, call, park_num, freq) : null;
+    var outerHint = tableRow ? row : (row.closest('[data-spot-activator], .v-col, .spot-popup__spot') || row);
+    if( outerHint && outerHint.classList ){
+      ['potaplus-spot-expiring','potaplus-spot-unconfirmed-rbn','potaplus-spot-pileup'].forEach(function(c){
+        outerHint.classList.remove(c);
+      });
+    }
+    Array.from(row.querySelectorAll('[data-marker="SPOT_HINT"]')).forEach(function(el){ el.remove(); });
+    var hintBits = [];
+    if( OPTIONS.enableSpotFreshness && liveSpot ){
+      var fresh = spotFreshness(liveSpot, Date.now());
+      if( fresh.markerClass && outerHint && outerHint.classList ){
+        fresh.markerClass.split(/\s+/).forEach(function(c){ if( c ){ outerHint.classList.add(c); } });
+      }
+      if( fresh.title ){ hintBits.push(fresh.title); }
+      var pace = typeof activatorPaceDelta === 'function' ? activatorPaceDelta(PACE_SNAPSHOT, liveSpot, Date.now()) : null;
+      if( pace && pace.title ){ hintBits.push(pace.title); }
+    }
+    if( OPTIONS.enableLiveDistance && liveSpot && OPTIONS.loggingConfig && OPTIONS.loggingConfig.homeGrid ){
+      var dist = spotDistanceBearing(OPTIONS.loggingConfig.homeGrid, liveSpot);
+      if( dist && dist.label ){ hintBits.push(dist.label); }
+    }
+    if( OPTIONS.enableNearAwardHints && NEAR_AWARD_PROGRESS && NEAR_AWARD_PROGRESS.length ){
+      var hits = nearAwardHitsForSpot({
+        activator: call, reference: park_num, band: band, locationDesc: park_region
+      }, NEAR_AWARD_PROGRESS);
+      if( hits.length ){
+        hintBits.push(formatNearAwardTitle(hits));
+        var nearEl = document.createElement('span');
+        nearEl.setAttribute('data-marker','SPOT_HINT');
+        nearEl.className = 'potaplus-near-award';
+        nearEl.title = formatNearAwardTitle(hits);
+        nearEl.textContent = '~' + hits[0].remaining;
+        if( objs.badges ){ objs.badges.append(nearEl); }
+        else if( objs.park_num ){ objs.park_num.append(nearEl); }
+      }
+    }
+    if( hintBits.length ){
+      var qsyIn = row.querySelector('input.potaplus-qsy');
+      if( qsyIn ){
+        var baseTitle = qsyIn.getAttribute('title') || '';
+        baseTitle = baseTitle.replace(/\s+\u00b7\s+.*$/, '');
+        qsyIn.setAttribute('title', baseTitle + ' \u00b7 ' + hintBits.join(' \u00b7 '));
+      }
+      if( OPTIONS.enableLiveDistance || OPTIONS.enableSpotFreshness ){
+        var distHint = document.createElement('span');
+        distHint.setAttribute('data-marker','SPOT_HINT');
+        distHint.className = 'potaplus-spot-hint';
+        distHint.textContent = hintBits[0];
+        distHint.title = hintBits.join(' \u00b7 ');
+        if( objs.freq ){ objs.freq.append(distHint); }
+      }
+    }
+
 ///////////////////////////////////////
     } // rows
+
+    paintSpotMixStrip(LIVE_SPOTS, SPOT_ATTRIBUTES);
+    if( typeof pushBandTimelineSample === 'function' ){
+      var nowTl = Date.now();
+      if( ! LAST_TIMELINE_T || nowTl - LAST_TIMELINE_T > 120000 ){
+        LAST_TIMELINE_T = nowTl;
+        BAND_TIMELINE = pushBandTimelineSample(BAND_TIMELINE, {
+          t: nowTl,
+          bands: bandCountsFromAttributes(SPOT_ATTRIBUTES)
+        });
+      }
+      PACE_SNAPSHOT = buildSpotPaceMap(LIVE_SPOTS);
+      persistTimelineSoon();
+    }
+    paintSessionBar();
 
     if( MAINTABLE ){
     var filterHtml = `

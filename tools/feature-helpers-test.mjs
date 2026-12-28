@@ -30,6 +30,8 @@ const ctx = {
 ctx.fetch = function(){ return Promise.reject(new Error('no fetch')); };
 vm.createContext(ctx);
 vm.runInContext(src, ctx);
+const statsSrc = fs.readFileSync(path.join(root, 'include/potaplus-stats.js'), 'utf8');
+vm.runInContext(statsSrc, ctx);
 vm.runInContext(proxySrc, ctx);
 
 const fail = [];
@@ -363,6 +365,12 @@ const opts = ctx.setOptionsDefaults({});
 eq('alerts default off', opts.enableSpotAlerts, false);
 eq('presets default on', opts.enableRegionPresets, true);
 eq('throttle default', opts.spotAlertThrottleSec, 15);
+eq('mix strip default off', opts.enableSpotMixStrip, false);
+eq('freshness default off', opts.enableSpotFreshness, false);
+eq('live distance default off', opts.enableLiveDistance, false);
+eq('near-award default off', opts.enableNearAwardHints, false);
+eq('session bar default off', opts.enableSessionBar, false);
+eq('expanded awards default on', opts.enableExpandedAwards, true);
 
 const migrated = ctx.migrateStoredOptions({
   loggingConfig: { parkNumADIFField: 'APP_DXKeeper_User_Defined_0', additionalADIFFields: {} }
@@ -449,6 +457,154 @@ eq(
 );
 eq('legacy ping delay', ctx.PotaPlusProxy.pingDelayMs(qsyCfg), 1000);
 eq('target params', ctx.PotaPlusProxy.targetParams({ target_host: '192.168.1.5', target_port: '1100' }), '&__host=192.168.1.5&__port=1100');
+
+eq('source RBN', ctx.classifySpotSource('RBN'), 'rbn');
+eq('source pota.app', ctx.classifySpotSource('pota.app'), 'pota');
+eq('source Ham2K', ctx.classifySpotSource('Ham2K Portable Logger'), 'logging');
+eq('source HAMRS', ctx.classifySpotSource('HAMRS Pro/2.55.0'), 'logging');
+eq('source POTACAT', ctx.classifySpotSource('POTACAT'), 'logging');
+eq('source GT2', ctx.classifySpotSource('GT2'), 'logging');
+eq('source other', ctx.classifySpotSource('APRS-foo'), 'other');
+eq('band from 14074', ctx.bandFromFrequencyKhz('14074'), '20M');
+eq('band key 20m', ctx.normalizeBandKey('20m'), '20M');
+
+const mixSpots = [
+  { activator: 'K1A', reference: 'US-1', band: '20m', mode: 'FT8', source: 'RBN', frequency: '14074' },
+  { activator: 'K1B', reference: 'US-2', band: '40M', mode: 'CW', source: 'pota.app', frequency: '7030' },
+  { activator: 'K1C', reference: 'US-3', band: '20m', mode: 'SSB', source: 'Ham2K Logger', frequency: '14200' },
+  { activator: 'K1D', reference: 'US-4', mode: 'FT8', source: 'POTACAT', frequency: '7074' },
+];
+const mix = ctx.summarizeSpotMix(mixSpots);
+eq('mix total', mix.total, 4);
+eq('mix 20M', mix.bands.find((b) => b.key === '20M').count, 2);
+eq('mix rbn', mix.rbn, 1);
+eq('mix logging', mix.sources.logging, 2);
+eq('mix human', mix.human, 3);
+const mixLabels = ctx.formatSpotMixStrip(mix);
+eq('mix labels have RBN', /RBN 1/.test(mixLabels.sources), true);
+eq('mix labels have 20M', /20M 2/.test(mixLabels.bands), true);
+
+const attrMix = ctx.summarizeSpotMix([], {
+  bands: { '40M': { 'CW/US-VA': 1, 'SSB/US-NY': 1 }, '20M': { 'FT8/US-VA': 1 } },
+  modes: { CW: { '40M/US-VA': 1 } },
+  sources: { RBN: 2, 'pota.app': 1 },
+});
+eq('attr mix 40M slots', attrMix.bands.find((b) => b.key === '40M').count, 2);
+eq('attr mix rbn', attrMix.rbn, 2);
+
+const tNow = Date.parse('2026-12-28T19:30:00Z');
+const freshPile = ctx.spotFreshness({
+  source: 'pota.app', expire: 1799, count: 16, hunterLastSpotTime: '2026-12-28T19:25:00',
+}, tNow);
+eq('pileup kind', freshPile.kinds.some((k) => k.kind === 'pileup'), true);
+eq('pileup not expiring', freshPile.kinds.some((k) => k.kind === 'expiring'), false);
+const freshExp = ctx.spotFreshness({ source: 'pota.app', expire: 90, count: 2, hunterLastSpotTime: '2026-12-28T19:29:00' }, tNow);
+eq('expiring kind', freshExp.primary && freshExp.primary.kind, 'expiring');
+const freshRbn = ctx.spotFreshness({ source: 'RBN', expire: 1700, count: 1, hunterLastSpotTime: null }, tNow);
+eq('unconfirmed rbn', freshRbn.kinds.some((k) => k.kind === 'unconfirmed-rbn'), true);
+eq('confirmed rbn not flagged', ctx.spotFreshness({
+  source: 'RBN', expire: 1700, count: 3, hunterLastSpotTime: '2026-12-28T19:20:00',
+}, tNow).kinds.some((k) => k.kind === 'unconfirmed-rbn'), false);
+
+const snap = ctx.readSpotsSnapshot(JSON.stringify(mixSpots.map((s) => ({ ...s, count: 1, expire: 1000 }))));
+eq('snap len', snap.length, 4);
+eq('find by ref', ctx.findSpotSnapshot(snap, 'k1b', 'US-2', '7030').activator, 'K1B');
+
+const home = ctx.maidenheadToLatLon('FN32bt');
+eq('FN32 lat', home && home.lat > 42 && home.lat < 44, true);
+eq('FN32 lon', home && home.lon < -73 && home.lon > -75, true);
+const dist = ctx.spotDistanceBearing('FN32bt', { grid6: 'FM18av', latitude: 38.9, longitude: -77.0 });
+eq('distance miles ballpark', dist && dist.mi > 250 && dist.mi < 450, true);
+eq('bearing has label', dist && /mi/.test(dist.label) && /°/.test(dist.label), true);
+eq('no grid no dist', ctx.spotDistanceBearing('', { grid6: 'FM18av' }), null);
+
+eq('remaining 2', ctx.awardRemaining(18, 20), 2);
+eq('is near 2', ctx.isNearAwardRemaining(2, 2), true);
+eq('not near 0', ctx.isNearAwardRemaining(0, 2), false);
+eq('not near 5', ctx.isNearAwardRemaining(5, 2), false);
+const kilos = ctx.parseNearAwardProgress('kilos', { current: 1998, nextAwardLevel: 2000 });
+eq('kilos remaining', kilos.remaining, 2);
+const n1ccProg = ctx.parseNearAwardProgress('n1ccmultiband', [
+  { reference: 'US-0064', bands: 5, nextAwardLevel: 6, name: 'Shenandoah' },
+  { reference: 'US-0001', bands: 2, nextAwardLevel: 6 },
+]);
+eq('n1cc items', n1ccProg.items.length, 2);
+const nearHits = ctx.nearAwardHitsForSpot(
+  { activator: 'K1A', reference: 'US-0064', band: '40M' },
+  [kilos, n1ccProg],
+  2
+);
+eq('near kilos hits all', nearHits.some((h) => h.kind === 'kilos' && h.remaining === 2), true);
+eq('near n1cc matches park', nearHits.some((h) => h.kind === 'n1ccmultiband' && h.remaining === 1), true);
+eq('near n1cc skips far park', ctx.nearAwardHitsForSpot(
+  { reference: 'US-0001' }, [n1ccProg], 2
+).length, 0);
+const opProg = ctx.parseNearAwardProgress('op2op', { items: [{ callsign: 'W1AW', current: 9, next: 10 }] });
+eq('op2op match', ctx.nearAwardHitsForSpot({ activator: 'W1AW' }, [opProg], 2)[0].remaining, 1);
+
+let sess = ctx.emptySessionState(1_000);
+sess = ctx.recordSessionEvent(sess, { t: 1_000, type: 'qsy', band: '20M', mode: 'CW', park: 'US-1', region: 'US-VA', needed: true, newRegion: true });
+sess = ctx.recordSessionEvent(sess, { t: 1_000 + 120_000, type: 'qsl', band: '20M', mode: 'CW', park: 'US-1', region: 'US-VA', needed: true, newRegion: true });
+sess = ctx.recordSessionEvent(sess, { t: 1_000 + 240_000, type: 'spotlog', band: '40M', mode: 'SSB', park: 'US-2', region: 'US-MD', needed: false, newRegion: true });
+const sm = ctx.computeSessionMetrics(sess, 1_000 + 360_000);
+eq('session qsos', sm.qsos, 2);
+eq('session qsy', sm.qsy, 1);
+eq('session bands', sm.bandsWorked, ['20M', '40M']);
+eq('scan efficiency 0.5', sm.scanEfficiency, 0.5);
+eq('needed hit 0.5', sm.neededHitRate, 0.5);
+eq('new region 1', sm.newRegionHitRate, 1);
+eq('avg gap 120s', sm.avgGapMs, 120_000);
+eq('bar has QSOs', /QSOs 2/.test(ctx.formatSessionBar(sm)), true);
+const capped = ctx.recordSessionEvent(sess, { t: 9, type: 'qsy' }, { maxEvents: 2 });
+eq('session cap', capped.events.length, 2);
+const reset = ctx.resetSessionState(5_000);
+eq('reset empty', reset.events.length, 0);
+eq('reset started', reset.started, 5_000);
+
+let tl = ctx.emptyBandTimeline();
+tl = ctx.pushBandTimelineSample(tl, { t: 0, bands: { '20M': 4, '40M': 10 } }, { maxAgeMs: 1_000, maxSamples: 10 });
+tl = ctx.pushBandTimelineSample(tl, { t: 200, bands: { '20M': 8, '40M': 9 } }, { maxAgeMs: 1_000, maxSamples: 10 });
+tl = ctx.pushBandTimelineSample(tl, { t: 400, bands: { '20M': 12, '40M': 4 } }, { maxAgeMs: 1_000, maxSamples: 10 });
+eq('20M opening', ctx.bandTimelineTrend(tl, '20M'), 'opening');
+eq('40M closing', ctx.bandTimelineTrend(tl, '40M'), 'closing');
+eq('15M quiet', ctx.bandTimelineTrend(tl, '15M'), 'quiet');
+const aged = ctx.pushBandTimelineSample(tl, { t: 5_000, bands: { '20M': 1 } }, { maxAgeMs: 1_000, maxSamples: 10 });
+eq('ring drops old', aged.samples.every((s) => s.t >= 4_000), true);
+const tiny = ctx.pushBandTimelineSample({ samples: Array.from({ length: 5 }, (_, i) => ({ t: i, bands: {} })) }, { t: 6, bands: {} }, { maxSamples: 3, maxAgeMs: 1e9 });
+eq('ring max samples', tiny.samples.length, 3);
+
+const prevPace = { 'K1A|US-1': { count: 4, hunterLastSpotTime: '2026-12-28T19:00:00' } };
+const pace = ctx.activatorPaceDelta(prevPace, { activator: 'K1A', reference: 'US-1', count: 9, hunterLastSpotTime: '2026-12-28T19:29:30' }, tNow);
+eq('pace hot', pace.pace, 'hot');
+eq('pace dCount', pace.dCount, 5);
+
+eq('rarity unactivated', ctx.parkRaritySummary({ activations: 0, attempts: 2 }, {}, {}).rare, true);
+eq('rarity qualifying', ctx.parkRaritySummary({ activations: 12, hasQualifyingActivation: 1 }, {}, {}).rare, false);
+eq('firsts FTA', ctx.parkFirstsSummary({ firstActivator: 'N4EX', firstHunter: 'KK1W', uniqueHunters: 12 }).firstActivator, 'N4EX');
+eq('band profile top', ctx.parkBandProfileSummary([{ band: '20M', count: 100 }, { band: '40M', count: 10 }, { band: '6M', count: 50 }], 2).map((r) => r.band), ['20M', '6M']);
+const standing = ctx.activatorStandingSummary({
+  hunter: { parks: 10, qsos: 20 }, activator: { activations: 3, parks: 2, qsos: 40 }, awards: 5, endorsements: 7, last_upload: '2026-12-11T00:44:05',
+});
+eq('standing awards', standing.awards, 5);
+eq('standing last upload', standing.lastUpload, '2026-12-11T00:44:05');
+eq('recent act', ctx.recentActivitySummary({ recent_activity: { activations: [{ date: '2026-01-01', reference: 'US-1', total: 19 }] } })[0].reference, 'US-1');
+
+const streaks = ctx.parseStreaksPayload({
+  activator: { current: 4, best: 12, lastDate: '2026-12-28' },
+  hunter: { current: 2, best: 9, lastDate: '2026-12-27' },
+});
+eq('streak current', streaks.activator.current, 4);
+eq('streak alive today', ctx.streakKeepAliveStatus(streaks.activator, tNow).alive, true);
+eq('streak keep alive', /keep today/i.test(ctx.streakKeepAliveStatus(streaks.hunter, tNow).label), true);
+eq('firsts parse', ctx.parseFirstsPayload({ firstActivator: 3, firstHunter: 11 }).firstHunter, 11);
+const bandRows = ctx.parseBandModeStats([{ band: '20m', count: 50 }, { band: '40M', mode: 'CW', qsos: 12 }]);
+eq('band stats 20M', bandRows[0].band, '20M');
+eq('weak 80M', ctx.weakBandsFromStats(bandRows).indexOf('80M') !== -1, true);
+eq('weak skips 20M', ctx.weakBandsFromStats(bandRows).indexOf('20M'), -1);
+eq('progress line', ctx.formatAwardProgressLine('Early Shift', { current: 12, next: 20 }), 'Early Shift 12 / 20');
+eq('tooltip lines', ctx.expandedAwardsTooltip({ 'Early Shift': { current: 1, next: 2 }, Parks: { current: 5, next: 10 } }).split('\n').length, 2);
+eq('utc day', ctx.utcDayStamp(tNow), '2026-12-28');
+eq('auth error streaks empty', ctx.parseStreaksPayload('Not authorized').activator, null);
 
 if (fail.length) {
   console.error(fail.join('\n'));

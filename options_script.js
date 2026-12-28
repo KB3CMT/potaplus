@@ -152,6 +152,12 @@ console.log('OPTIONS', JSON.stringify(OPTIONS,null,2) );
 	wireUpConfigChecked('enableWidget_RigRef','','enableWidget_RigRef');
 	wireUpConfigChecked('enableOpProfileInfo','','enableOpProfileInfo');
 	wireUpConfigChecked('enableBandEdgeWarnings','','enableBandEdgeWarnings');
+	wireUpConfigChecked('enableSpotMixStrip','','enableSpotMixStrip');
+	wireUpConfigChecked('enableSpotFreshness','','enableSpotFreshness');
+	wireUpConfigChecked('enableLiveDistance','','enableLiveDistance');
+	wireUpConfigChecked('enableNearAwardHints','','enableNearAwardHints');
+	wireUpConfigChecked('enableExpandedAwards','','enableExpandedAwards');
+	wireUpConfigChecked('enableSessionBar','','enableSessionBar');
 	wireUpConfigChecked('enableLogDisplay','','enableLogDisplay');
 
 	wireUpConfigChecked('enableIconQRZ','','enableIconQRZ');

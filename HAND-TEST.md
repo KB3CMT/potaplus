@@ -35,6 +35,16 @@ Headless signed-out checks already cover: toolbar next to View (not below the ta
 20. **Hunt keys (Options → Keyboard hunt mode):** on by default. The spots page shows the key map. QSY a spot (row turns green), then press **L** — the log dialog opens for that call. Press **Esc** to close it. Click a comments/search box, type **L**, and confirm it types the letter and does not open QSL. Arrows / Ctrl-Space still QSY/scan only with rig control on, and also ignore inputs.
 21. **Spot alerts (Options → Alert on a new needed ATNO or needed-region spot):** **off** until you enable it. Turn it on, leave Mute unchecked, throttle 15s. Refresh once (first paint is silent). When a new needed ATNO or needed-region spot appears, you get a bottom-right toast and a short beep. Mute stops the beep, toast still shows. The same call/park/region does not beep again in that tab. Signed out, nothing should fire.
 
+## Stats & metrics (opt-in; no version bump)
+
+22. **Defaults:** Spots is unchanged until you enable mix strip / freshness / distance / near-award / session bar. Parks Hunted / Late Shift still show when My Awards is on. Hover that strip: Early Shift, Activator P2P, DX Entities, Activator Parks appear in the tooltip after a signed-in Spots load (cached ~20h).
+23. **Mix strip:** enable it. An **Activity N** chip sits in the header strip, collapsed. Open it: band, mode, and pota.app / RBN / loggers counts. It must not cover pota.app's Band/Mode chips.
+24. **Freshness:** enable it. An unconfirmed RBN row is slightly faded; a high-`count` pileup has a green inset; a spot with `expire` under ~3 minutes has an amber inset. Tooltips, not extra NEED-style chips.
+25. **Distance:** set Home QTH grid, enable live distance. QSY tooltip (and a tiny hint) shows miles and bearing. Park bio still has ROTATE when rotor is on.
+26. **Bios:** QSY a spot. Park bio shows FTA/FTH/hunters and a short band profile. Activator bio shows awards / endorsements / last upload.
+27. **Popup:** toolbar popup shows Session (Reset Session clears it), band openings, extra award progress, streaks/firsts, hunter/activator bands, recent awards. Signed-out: session/timeline still load; award blocks stay empty without errors. 401/403 from award APIs must not break QSY/QSL.
+28. **Session:** QSY then QSL a needed park. Popup session shows QSOs, /h, bands, scan efficiency, needed-spot hit rate. Compact session bar stays off unless enabled.
+
 Report any step that fails, along with a screenshot and the Console output.
 
 ## ham-apps-proxy 1.09.01 (Windows, before shipping a packed exe)

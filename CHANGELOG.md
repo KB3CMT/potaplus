@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+Stats and metrics from the 28 Dec 2026 pota.app / api.pota.app survey (no version bump, no new release zip). Builds on the leftovers/gaps cleanup.
+
+**Public live stats (opt-in, Spots stays uncluttered by default)**
+- Collapsible band / mode / source mix strip (`enableSpotMixStrip`, default off) from the live spots snapshot plus `SPOT_ATTRIBUTES`. Sources group RBN vs pota.app vs logging apps (Ham2K / HAMRS / POTACAT / GT / etc.).
+- Subtle freshness / expiry / unconfirmed-RBN / pileup hints (`enableSpotFreshness`, default off) from `spotTime`, `hunterLastSpotTime`, `expire`, and `count`.
+- Live distance & bearing on spots when Home QTH grid is set (`enableLiveDistance`, default off).
+- Park bio (on-demand, 20h cache): rarity from `/park/stats/{ref}`, band profile from `/park/bands/{ref}`, first activator / first hunter / unique hunters from `/park/{ref}`.
+- Activator bio: awards, endorsements, last upload, and a couple of recent activations from `/profile/{call}` (and `/stats/user/{call}` fields already on that payload).
+
+**Signed-in user stats (callsign-scoped 20h cache, 401/403 ignored)**
+- Early Shift, Activator P2P, DX Entities, and Activator Parks progress in the awards tooltip and popup (`enableExpandedAwards`, default on with My Awards).
+- Near-award spot hints (`enableNearAwardHints`, default off) from `/user/award/progress/{role}/{kilos|repeatoffender|sixpack|n1ccmultiband|op2op}`.
+- Streaks from `/v1/streaks/{userId}` when Pinia/JWT/profile exposes a user id; First to Activate / First to Hunt from `/user/stats/firsts`.
+- Hunter/activator band breakdown from `/user/stats/{hunter|activator}/band` and `/user/award/recent` in the toolbar popup.
+
+**Local session tracking (no extra API calls)**
+- QSY / QSL / Spot+Log clicks in `chrome.storage.local` (`SESSION_TRACKER`): QSOs/hour, average gap, bands worked, scan efficiency, needed-spot and new-region hit rate. Reset Session is in the popup. Compact Spots bar is `enableSessionBar` (default off).
+- Band-opening timeline ring buffer (24h / 288 samples) and activator pace from `count` / `hunterLastSpotTime` deltas.
+
 pota.app Dec 21–23 leftovers and gaps (no version bump, no new release zip).
 
 **Activations overlap**
